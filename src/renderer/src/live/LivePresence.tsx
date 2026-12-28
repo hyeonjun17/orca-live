@@ -54,7 +54,9 @@ function PeerCursor({
   if (!anchor || !anchor.element.isConnected || !sameLiveSurface(view.presence, presence)) {
     return null
   }
-  const caret = presence.caret && anchor.locate(presence.caret)
+  // Both viewers share the shell caret, but local wrapping can put it in different cells.
+  const caretPosition = presence.surface.kind === 'terminal' ? view.presence.caret : presence.caret
+  const caret = presence.caret && caretPosition && anchor.locate(caretPosition)
   const pointer = presence.pointer && anchor.locate(presence.pointer)
   const point = pointer || caret
   // A new line may not exist in our copy until the peer saves it.

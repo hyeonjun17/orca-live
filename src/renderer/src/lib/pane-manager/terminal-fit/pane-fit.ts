@@ -5,7 +5,7 @@ import {
   type ScrollState
 } from '../terminal-scroll/pane-scroll-snapshot'
 import { isManagedPaneDisplayNone } from './pane-display-visibility'
-import { getFitOverrideForPty } from './mobile-fit-overrides'
+import { getPaneFitOverrideForPty } from './mobile-fit-overrides'
 import {
   armPaneFitContinuationRetry,
   clearPaneFitContinuationRetry
@@ -51,7 +51,7 @@ export function readProposedPaneFitDimensions(
   pane: ManagedPane
 ): { cols: number; rows: number } | null {
   const ptyId = pane.container?.dataset?.ptyId
-  const override = ptyId ? getFitOverrideForPty(ptyId) : null
+  const override = ptyId ? getPaneFitOverrideForPty(ptyId) : null
   const measurable = canMeasurePaneForFit(pane)
   if (!measurable && !override) {
     return null
@@ -98,7 +98,7 @@ function performSafeFit(pane: ManagedPane): boolean {
   try {
     // Passive desktop panes must preserve the mobile owner’s PTY grid.
     const ptyId = pane.container?.dataset?.ptyId
-    const override = ptyId ? getFitOverrideForPty(ptyId) : null
+    const override = ptyId ? getPaneFitOverrideForPty(ptyId) : null
     if (override) {
       if (pane.terminal.cols !== override.cols || pane.terminal.rows !== override.rows) {
         if (canPreserveScrollIntentForFit(pane)) {

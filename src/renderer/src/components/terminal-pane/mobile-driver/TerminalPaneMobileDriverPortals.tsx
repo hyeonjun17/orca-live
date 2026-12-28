@@ -2,7 +2,7 @@ import { createPortal } from 'react-dom'
 import { MobileDriverOverlay } from './MobileDriverOverlay'
 import { HeldPaneRemoteViewportChip } from './RemoteViewportHeldChip'
 import { getDriverForPty } from '../../../lib/pane-manager/mobile-driver-state'
-import { getFitOverrideForPty } from '../../../lib/pane-manager/terminal-fit/mobile-fit-overrides'
+import { getPaneFitOverrideForPty } from '../../../lib/pane-manager/terminal-fit/mobile-fit-overrides'
 import { shouldShowMobileDriverOverlay } from './mobile-driver-overlay-visibility'
 import { shouldChatTakeOverMobileSurface } from '../../native-chat/host-access/native-chat-send-eligibility'
 import type { TerminalPaneGroups } from '../controller/terminal-pane-groups'
@@ -36,7 +36,7 @@ export function TerminalPaneMobileDriverPortals({
           return null
         }
         const driver = getDriverForPty(ptyId)
-        const fitOverride = getFitOverrideForPty(ptyId)
+        const fitOverride = getPaneFitOverrideForPty(ptyId)
         const fitMode = fitOverride?.mode ?? null
         const hasFitOverride = fitMode === 'mobile-fit'
         const paneSurface =

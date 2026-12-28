@@ -2,7 +2,10 @@ import { isRemoteRuntimePtyId } from '../../../../../../shared/remote-runtime/re
 import type { ManagedPaneInternal } from '@/lib/pane-manager/pane-manager-types'
 import { safeFit } from '@/lib/pane-manager/terminal-fit/pane-fit'
 import { requestStablePaneFit } from '@/lib/pane-manager/terminal-fit/pane-fit-resize-observer'
-import { getFitOverrideForPty } from '@/lib/pane-manager/terminal-fit/mobile-fit-overrides'
+import {
+  getFitOverrideForPty,
+  usesIndependentDesktopFit
+} from '@/lib/pane-manager/terminal-fit/mobile-fit-overrides'
 import { isPtyLocked } from '@/lib/pane-manager/mobile-driver-state'
 import {
   reconcilePtySizeAcrossFrames,
@@ -89,6 +92,10 @@ export function installPtyResizeGeometry(session: PtyResizeGeometrySession): voi
     const priorProposed = session.lastObservedDesktopGrid
     session.lastObservedDesktopGrid = proposed
     if (fitOverride.mode === 'remote-desktop-fit') {
+      if (usesIndependentDesktopFit(currentPtyId)) {
+        requestStablePaneFit(session.pane)
+        return
+      }
       if (
         shouldClaimRemoteDesktopViewport({
           holdMode: fitOverride.mode,

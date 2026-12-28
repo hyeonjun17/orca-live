@@ -1,6 +1,6 @@
 import { isRemoteRuntimePtyId } from '#shared/remote-runtime/remote-runtime-pty-id'
 import {
-  getFitOverrideForPty,
+  getPaneFitOverrideForPty,
   onOverrideChange,
   type OverrideChangeEvent
 } from '@/lib/pane-manager/terminal-fit/mobile-fit-overrides'
@@ -40,7 +40,7 @@ export class PaneViewportClaim {
   claimForUserActivity(input?: string): void {
     const { pane, transport } = this.session
     const currentPtyId = transport.getPtyId()
-    if (!currentPtyId || getFitOverrideForPty(currentPtyId)?.mode !== 'remote-desktop-fit') {
+    if (!currentPtyId || getPaneFitOverrideForPty(currentPtyId)?.mode !== 'remote-desktop-fit') {
       return
     }
     // Focus reports after SIGWINCH are not ownership claims; otherwise different-grid mirrors steal the viewport forever (#26469).
@@ -84,7 +84,7 @@ export class PaneViewportClaim {
     if (
       this.armedPtyId !== ptyId ||
       this.pending ||
-      getFitOverrideForPty(ptyId)?.mode === 'remote-desktop-fit'
+      getPaneFitOverrideForPty(ptyId)?.mode === 'remote-desktop-fit'
     ) {
       this.arm(ptyId)
     }

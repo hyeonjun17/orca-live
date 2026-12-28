@@ -1,4 +1,4 @@
-// Non-owners hold xterm at the phone/desktop owner’s PTY grid to avoid passive-fit resize wars.
+import { parseRemoteRuntimePtyId } from '#shared/remote-runtime/remote-runtime-pty-id'
 
 export type FitHoldMode = 'mobile-fit' | 'remote-desktop-fit' | 'desktop-fit'
 
@@ -9,6 +9,39 @@ type FitOverride = {
 }
 
 const overridesByPtyId = new Map<string, FitOverride>()
+const independentDesktops = new Set<string | null>()
+
+function environmentOf(ptyId: string): string | null {
+  return parseRemoteRuntimePtyId(ptyId)?.environmentId ?? null
+}
+
+/** Live desktops measure their own pane. The actual PTY hold still gates resize and control traffic. */
+export function usesIndependentDesktopFit(ptyId: string): boolean {
+  return independentDesktops.size > 0 && independentDesktops.has(environmentOf(ptyId))
+}
+
+export function setIndependentDesktopFit(environmentId: string | null, enabled: boolean): void {
+  if (independentDesktops.has(environmentId) === enabled) {
+    return
+  }
+  if (enabled) {
+    independentDesktops.add(environmentId)
+  } else {
+    independentDesktops.delete(environmentId)
+  }
+  // An existing pane may already be parked when the session starts or ends.
+  for (const [ptyId, override] of overridesByPtyId) {
+    if (override.mode === 'remote-desktop-fit' && environmentOf(ptyId) === environmentId) {
+      notifyChange({ ptyId, ...override, priorCols: null, priorRows: null })
+    }
+  }
+}
+
+export function getPaneFitOverrideForPty(ptyId: string): FitOverride | null {
+  const held = getFitOverrideForPty(ptyId)
+  return held?.mode === 'remote-desktop-fit' && usesIndependentDesktopFit(ptyId) ? null : held
+}
+
 // These renderer-only pane IDs never cross replay, so numeric IDs remain valid.
 const ptyIdByFitBindingKey = new Map<string, string>()
 

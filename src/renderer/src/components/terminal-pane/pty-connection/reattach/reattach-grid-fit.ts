@@ -1,7 +1,7 @@
 import type { ManagedPane } from '@/lib/pane-manager/pane-manager-types'
 import { isRemoteRuntimePtyId } from '../../../../../../shared/remote-runtime/remote-runtime-pty-id'
 import { safeFitAndThen } from '@/lib/pane-manager/terminal-fit/pane-fit'
-import { getFitOverrideForPty } from '@/lib/pane-manager/terminal-fit/mobile-fit-overrides'
+import { getPaneFitOverrideForPty } from '@/lib/pane-manager/terminal-fit/mobile-fit-overrides'
 import { resolvePositiveTerminalDimensions } from '../../snapshots/terminal-snapshot-replay-paint'
 
 import type { ReattachPayloadContext } from './reattach-payload-context'
@@ -96,7 +96,7 @@ export async function fitReattachedPaneToGrid(
   if (!reattachPtyId) {
     return
   }
-  if (getFitOverrideForPty(reattachPtyId)) {
+  if (getPaneFitOverrideForPty(reattachPtyId)) {
     if (ctx.isCurrentReattachPayload() && !isRemoteRuntimePtyId(reattachPtyId)) {
       window.api.pty.signal(reattachPtyId, 'SIGWINCH')
     }
