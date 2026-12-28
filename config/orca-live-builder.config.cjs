@@ -2,6 +2,8 @@
 // existing Orca and never updates from, or over, it. Names match src/shared/live/app-flavor.ts.
 const { readFileSync, writeFileSync } = require('node:fs')
 const { join } = require('node:path')
+// The shared config reads this on import. A 1.4.214 prerelease cannot update a 1.4.214 host.
+process.env.ORCA_LOCAL_BUILD_VERSION ??= '1.4.215-live.dev.1'
 const upstream = require('./electron-builder.config.cjs')
 
 const APP_NAME = 'Orca Live'
