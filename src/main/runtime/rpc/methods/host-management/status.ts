@@ -9,6 +9,7 @@ import { readHostMachineWithin } from '../../../hosts/platform-probe/runtime-hos
 import { MACHINE_NAME_PUBLISH_WAIT_MS } from '../../../hosts/platform-probe/runtime-machine-name'
 import { botShareScopedView } from '../../../../bots/team-share/bot-share-scoped-view'
 import { workspaceTeammateOf } from '../../../../bots/team-share/agent-workspace-tracker'
+import { statusForCaller } from '../../../../live/live-guest-tabs'
 import {
   ensureBundledMobileWebBundleCheckedAsync,
   warmBundledMobileWebBundle
@@ -57,7 +58,7 @@ export const STATUS_METHODS = [
       await ensureBundledMobileWebBundleCheckedAsync()
       const hostDescriptor = getPublishedHostDescriptor(runtime.getRuntimeId())
       return {
-        ...runtime.getStatus(),
+        ...statusForCaller(runtime.getStatus(), context.callerScope),
         ...receiptStatus(context),
         ...(hostDescriptor ? { hostDescriptor } : {}),
         ...(hostMachine ? { hostMachine } : {}),
@@ -67,7 +68,9 @@ export const STATUS_METHODS = [
           ? { agentSessionsHidden: true }
           : {}),
         appVersion: snapshot.appVersion,
-        ...(teammate ? {} : { remoteUpdateSupport: snapshot.support })
+        ...(teammate || context.callerScope?.kind === 'live-guest'
+          ? {}
+          : { remoteUpdateSupport: snapshot.support })
       }
     }
   })

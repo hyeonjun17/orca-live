@@ -346,3 +346,18 @@ describe('terminal_agent_wake_outcome telemetry', () => {
     })
   })
 })
+
+it('a view-only open leaves a slept pane stopped', async () => {
+  const server = await headlessServerWithOnePane()
+  await server.runtime.parts.stops.sleepTerminalsForWorktree(`id:${WORKTREE_ID}`)
+  const started = server.spawn.mock.calls.length
+  await server.runtime.parts.tabEdits.activateMobileSessionTab(
+    `id:${WORKTREE_ID}`,
+    server.created.tabId,
+    undefined,
+    { person: 'owner', intent: 'user', viewOnly: true }
+  )
+  expect(server.spawn).toHaveBeenCalledTimes(started)
+  await server.activate('user')
+  expect(server.spawn).toHaveBeenCalledTimes(started + 1)
+})

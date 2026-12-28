@@ -53,7 +53,7 @@ export function refuseLiveGuestCall(
   if (!liveSessionServiceOf(runtime)?.guestMayWork(scope.seatId)) {
     return VIEW_ONLY
   }
-  if (methodClass === 'open') {
+  if (methodClass === 'open' || methodClass === 'tab') {
     return null
   }
   const terminal = field(params, 'terminal')

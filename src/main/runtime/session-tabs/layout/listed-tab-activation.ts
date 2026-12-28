@@ -94,7 +94,7 @@ export class ListedTabActivation {
     this.checkWithCaller(activation, tab)
 
     if (!isTerminal(activation)) {
-      if (tab.type === 'browser' && tab.browserPageId) {
+      if (tab.type === 'browser' && tab.browserPageId && !opts.viewOnly) {
         await browser.serveBrowserTabs.start(worktreeId, tab.browserPageId)
       }
       this.focusInWindow(activation)
@@ -201,6 +201,7 @@ export class ListedTabActivation {
       automatic && needsStart && sessions.isRemovingTabWorkspace(worktreeId, pane.tabId)
     const startsHere =
       needsStart &&
+      !activation.opts.viewOnly &&
       !heldByRemoval &&
       // Explicit tab opens wake slept panes (#11598); refuse only automatic probes.
       (!automatic ||

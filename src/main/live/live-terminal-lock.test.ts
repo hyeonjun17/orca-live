@@ -14,6 +14,7 @@ import type { TerminalMultiplexStream } from '../runtime/rpc/methods/terminal/te
 import type { TerminalSubscriptionArgs } from '../runtime/rpc/methods/terminal/terminal-subscribe-types'
 import { noteCallerOpenedTerminal } from '../runtime/rpc/server/pairing/paired-terminal-creators'
 import { liveGuestTerminalView, refuseLiveGuestCall } from './live-guest-scope'
+import { assertMayCloseTab } from './live-guest-tabs'
 import { registerLiveSessionService } from './live-service-registry'
 import { LiveSessionService } from './live-session-service'
 import { parseLiveInvite } from '#shared/live/live-invite'
@@ -214,5 +215,44 @@ describe('a live guest’s terminal calls', () => {
       viewport: undefined
     })
     expect(liveGuestTerminalView(runtime, undefined, request)).toBe(request)
+  })
+
+  it('close a tab only when the guest opened every terminal in it', async () => {
+    const { runtime, service, scope } = await liveRuntime()
+    service.setGuestAccess('work')
+    const pane = (tab: string, leafId: string, terminal: string | null) => ({
+      type: 'terminal',
+      id: `${tab}:${leafId}`,
+      parentTabId: tab,
+      leafId,
+      terminal
+    })
+    const tabs = [
+      pane('theirs', '1', GUESTS),
+      pane('owners', '1', OWNERS),
+      pane('split', '1', GUESTS),
+      pane('split', '2', OWNERS),
+      pane('stopped', '1', null),
+      { type: 'file', id: 'file' }
+    ]
+    const closes = (tabId: string, caller: RpcCallerScope | undefined = scope) =>
+      assertMayCloseTab(
+        { runtime, callerScope: caller },
+        { tabId },
+        async () =>
+          // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the check reads only these fields.
+          ({ tabs }) as never
+      ).then(
+        () => true,
+        () => false
+      )
+    expect(await closes('theirs')).toBe(true)
+    expect(await closes('theirs:1')).toBe(true)
+    for (const tabId of ['owners', 'split', 'split:1', 'stopped', 'file', 'unknown']) {
+      expect(await closes(tabId), tabId).toBe(false)
+    }
+    expect(await closes('owners', { kind: 'runtime-paired', grants: [] })).toBe(true)
+    service.setGuestAccess('view')
+    expect(await closes('theirs')).toBe(false)
   })
 })

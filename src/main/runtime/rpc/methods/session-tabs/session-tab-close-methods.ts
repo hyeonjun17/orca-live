@@ -12,6 +12,7 @@ import { projectSessionTabsForClient } from './session-tabs-inventory'
 import { resolveSessionTabTarget } from './session-tab-target'
 import { finishRetiredChatClose } from './finish-retired-chat-close'
 import { callerTabPerson } from '../../../../bots/team-share/teammate-rules'
+import { assertMayCloseTab } from '../../../../live/live-guest-tabs'
 
 export const SESSION_TAB_CLOSE_METHODS = [
   defineLayoutWriteMethod({
@@ -24,6 +25,7 @@ export const SESSION_TAB_CLOSE_METHODS = [
       const tabTarget = await resolveSessionTabTarget(params, context, {
         allowTeammateWatched: true
       })
+      await assertMayCloseTab(context, params, tabTarget.list)
       if (params.retiredChatSessionId) {
         if (
           params.reason !== 'user' ||

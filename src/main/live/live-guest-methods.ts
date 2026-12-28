@@ -7,8 +7,6 @@ const names = (prefix: string, methods: string): string[] =>
 /** Reads and streams, plus the caller's own subscriptions. Nothing here changes the workstation. */
 const VIEW_METHODS: ReadonlySet<string> = new Set([
   'status.get',
-  'layout.subscribe',
-  'layout.unsubscribe',
   'folderWorkspace.list',
   'projectGroup.list',
   'agent.list',
@@ -18,7 +16,11 @@ const VIEW_METHODS: ReadonlySet<string> = new Set([
   ...names('runtime.clientEvents', 'subscribe unsubscribe'),
   ...names('repo', 'list show baseRefDefault gitAvailable searchRefs sparsePresets'),
   ...names('worktree', 'list ps detectedList lineageList show listRetiredNames'),
-  ...names('session.tabs', 'list listAll subscribe subscribeAll unsubscribe unsubscribeAll'),
+  // `activate` only shows the tab to the caller: see guestActivation.
+  ...names(
+    'session.tabs',
+    'activate list listAll subscribe subscribeAll unsubscribe unsubscribeAll'
+  ),
   ...names(
     'terminal',
     'list show read wait agentId agentStatus isRunningAgent resolveIdentity resolvePane getDisplayMode subscribe unsubscribe multiplex ackOutput'
@@ -53,7 +55,10 @@ const TERMINAL_METHODS: ReadonlySet<string> = new Set(
   )
 )
 
-export type LiveGuestMethodClass = 'view' | 'open' | 'terminal' | 'refused'
+/** Acts on a tab. The handler checks whose it is, with assertMayCloseTab. */
+const TAB_METHODS: ReadonlySet<string> = new Set(['session.tabs.close'])
+
+export type LiveGuestMethodClass = 'view' | 'open' | 'terminal' | 'tab' | 'refused'
 
 export function liveGuestMethodClass(methodName: string): LiveGuestMethodClass {
   if (VIEW_METHODS.has(methodName)) {
@@ -61,6 +66,9 @@ export function liveGuestMethodClass(methodName: string): LiveGuestMethodClass {
   }
   if (OPEN_METHODS.has(methodName)) {
     return 'open'
+  }
+  if (TAB_METHODS.has(methodName)) {
+    return 'tab'
   }
   return TERMINAL_METHODS.has(methodName) ? 'terminal' : 'refused'
 }

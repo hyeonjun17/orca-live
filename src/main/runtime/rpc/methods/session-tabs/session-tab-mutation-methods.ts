@@ -1,4 +1,5 @@
 import { assertBotLinkOpenAuthority } from '../../../../bots/connectors/bot-link-open-authority'
+import { guestActivation } from '../../../../live/live-guest-tabs'
 import { resolveRuntimeNavigationTarget } from '../../../../../shared/remote-runtime/session-graph/runtime-navigation'
 import { resolveChatTabActivation } from '../../../session-tabs/chat/agent-session-tab-identity'
 import { commitLeafMoveAndRekey } from '../../../../ipc/pty/ipc/leaf-move'
@@ -87,7 +88,8 @@ export const SESSION_TAB_MUTATION_METHODS = [
             navigation: params.navigation,
             notifyClients: params.notifyClients,
             clientKind
-          })
+          }),
+          ...guestActivation(context.callerScope)
         }
       )
       const projected = projectSessionTabsForMutationClient(

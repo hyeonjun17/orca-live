@@ -14,4 +14,6 @@ export type MobileSessionTabActivationOptions = {
   intent?: TabActivationIntent
   /** The client's saved conversation for the pane; resumed only when the host holds none. */
   resumeHint?: PaneResumeHint
+  /** Shows the tab but starts nothing in it. */
+  viewOnly?: boolean
 }
