@@ -6,6 +6,8 @@ public enum TrustedOrcaApplication {
         bundleId == "com.stablyai.orca" ||
             bundleId == "com.stablyai.orca.dev" ||
             bundleId.hasPrefix("com.stablyai.orca.dev.") ||
+            bundleId == "com.orca-live.desktop" ||
+            bundleId.hasPrefix("com.orca-live.desktop.dev") ||
             bundleId == "com.github.Electron"
     }
 }
