@@ -1,0 +1,254 @@
+import { randomUUID } from 'node:crypto'
+import {
+  LIVE_NAME_MAX_CHARACTERS,
+  type LiveGuestAccess,
+  type LiveInvites,
+  type LivePeer,
+  type LiveRole,
+  type LiveSessionState
+} from '#shared/live/live-session-contract'
+import { encodeLiveInvite } from '#shared/live/live-invite'
+import {
+  PAIRING_OFFER_VERSION,
+  type PairingOffer
+} from '#shared/remote-runtime/pairing/mobile-relay-pairing-offer'
+import {
+  findLiveCredential,
+  mintLiveCredential,
+  type LiveCredential,
+  type LiveSeat
+} from './live-tokens'
+
+export type LiveBind = 'tailnet' | 'loopback'
+
+type LiveSessionHost = {
+  /** The daemon's public key and name, which every invite carries. */
+  identity: () => Pick<PairingOffer, 'publicKeyB64' | 'hostDescriptor'> | null
+  listen: (host: string) => Promise<{ endpoint: string }>
+  stopListening: () => Promise<void>
+  tailnetAddress: () => Promise<string | null>
+  /** Ends every signed-in live socket whose seat is gone. */
+  closeEndedSockets: () => void
+}
+
+type Session = {
+  id: string
+  endpoint: string
+  owner: LiveCredential
+  guest: LiveCredential
+  guestAccess: LiveGuestAccess
+  guestAsks: boolean
+}
+
+type Follower = { peerId: string; role: LiveRole; name: string; notify: () => void }
+
+/** One live session at a time: who may join, what the guest may do, and who is here now. */
+export class LiveSessionService {
+  private session: Session | null = null
+  private changing: Promise<unknown> = Promise.resolve()
+  private readonly followers = new Set<Follower>()
+  private readonly seatSockets = new Map<string, number>()
+  private readonly seatNames = new Map<string, string>()
+
+  constructor(private readonly host: LiveSessionHost) {}
+
+  start(bind: LiveBind): Promise<LiveInvites> {
+    return this.inTurn(async () => {
+      if (!this.session) {
+        const address = bind === 'loopback' ? '127.0.0.1' : await this.host.tailnetAddress()
+        if (!address) {
+          throw new Error('live_tailscale_unavailable')
+        }
+        const { endpoint } = await this.host.listen(address)
+        const id = randomUUID()
+        this.session = {
+          id,
+          endpoint,
+          owner: mintLiveCredential('owner', id),
+          guest: mintLiveCredential('guest', id),
+          guestAccess: 'view',
+          guestAsks: false
+        }
+        this.changed()
+      }
+      return this.invites()
+    })
+  }
+
+  stop(): Promise<void> {
+    return this.inTurn(async () => {
+      if (!this.session) {
+        return
+      }
+      // Credentials end before the listener does, so nothing signs in while it closes.
+      this.session = null
+      this.host.closeEndedSockets()
+      this.changed()
+      await this.host.stopListening()
+    })
+  }
+
+  invites(): LiveInvites {
+    const session = this.required()
+    return {
+      guestInvite: this.inviteFor(session, session.guest),
+      ownerInvite: this.inviteFor(session, session.owner)
+    }
+  }
+
+  /** Ends the guest's seat and every copy of its invite; a new invite must be sent to rejoin. */
+  removeGuest(): LiveInvites {
+    const session = this.required()
+    session.guest = mintLiveCredential('guest', session.id)
+    session.guestAccess = 'view'
+    session.guestAsks = false
+    this.host.closeEndedSockets()
+    this.changed()
+    return this.invites()
+  }
+
+  setGuestAccess(access: LiveGuestAccess): void {
+    const session = this.required()
+    session.guestAccess = access
+    session.guestAsks = false
+    this.changed()
+  }
+
+  requestWork(seatId: string | undefined): void {
+    const session = this.required()
+    if (session.guest.seatId !== seatId) {
+      throw new Error('live_guest_only')
+    }
+    if (session.guestAccess !== 'work') {
+      session.guestAsks = true
+      this.changed()
+    }
+  }
+
+  signIn(token: string): LiveSeat | null {
+    const session = this.session
+    const found = session && findLiveCredential([session.owner, session.guest], token)
+    return found ? { seatId: found.seatId, role: found.role, sessionId: found.sessionId } : null
+  }
+
+  isSeated(seat: LiveSeat): boolean {
+    return this.session?.[seat.role].seatId === seat.seatId
+  }
+
+  /** Read at each call and each input frame, so a withdrawn permission stops at once. */
+  guestMayWork(seatId: string): boolean {
+    return this.session?.guest.seatId === seatId && this.session.guestAccess === 'work'
+  }
+
+  socketOpened({ seatId }: LiveSeat): void {
+    this.seatSockets.set(seatId, (this.seatSockets.get(seatId) ?? 0) + 1)
+    this.changed()
+  }
+
+  socketClosed({ seatId }: LiveSeat): void {
+    const left = (this.seatSockets.get(seatId) ?? 1) - 1
+    if (left > 0) {
+      this.seatSockets.set(seatId, left)
+    } else {
+      this.seatSockets.delete(seatId)
+    }
+    this.changed()
+  }
+
+  /** A client showing this session. Its declared name is a label only, never authority. */
+  follow(
+    peer: { peerId: string; role: LiveRole; name: string | undefined },
+    emit: (state: LiveSessionState) => void
+  ): () => void {
+    const name = peer.name?.trim().slice(0, LIVE_NAME_MAX_CHARACTERS) || ''
+    if (name) {
+      this.seatNames.set(peer.peerId, name)
+    }
+    const follower = {
+      peerId: peer.peerId,
+      role: peer.role,
+      name,
+      notify: () => emit(this.stateFor(peer.peerId))
+    }
+    this.followers.add(follower)
+    this.changed()
+    return () => {
+      if (this.followers.delete(follower)) {
+        this.changed()
+      }
+    }
+  }
+
+  stateFor(peerId: string | null): LiveSessionState {
+    const session = this.session
+    if (!session) {
+      return { active: false }
+    }
+    const owners = new Map<string, LivePeer>()
+    for (const { peerId: id, role, name } of this.followers) {
+      if (role === 'owner') {
+        owners.set(id, {
+          peerId: id,
+          name,
+          role,
+          connected: true,
+          access: 'work',
+          asksToWork: false
+        })
+      }
+    }
+    const { seatId } = session.guest
+    // By its sockets, not its follows: a client that connects without saying so is still shown.
+    const guestHere = this.seatSockets.has(seatId)
+    const guest: LivePeer = {
+      peerId: seatId,
+      name: this.seatNames.get(seatId) ?? '',
+      role: 'guest',
+      connected: guestHere,
+      access: session.guestAccess,
+      asksToWork: session.guestAsks
+    }
+    const known = guestHere || this.seatNames.has(seatId)
+    return {
+      active: true,
+      sessionId: session.id,
+      endpoint: session.endpoint,
+      you: peerId,
+      peers: [...owners.values(), ...(known ? [guest] : [])]
+    }
+  }
+
+  private inviteFor(session: Session, credential: LiveCredential): string {
+    const identity = this.host.identity()
+    if (!identity) {
+      throw new Error('live_identity_unavailable')
+    }
+    return encodeLiveInvite({
+      v: PAIRING_OFFER_VERSION,
+      endpoint: session.endpoint,
+      deviceToken: credential.token,
+      scope: 'runtime',
+      ...identity
+    })
+  }
+
+  private required(): Session {
+    if (!this.session) {
+      throw new Error('live_session_inactive')
+    }
+    return this.session
+  }
+
+  private changed(): void {
+    for (const { notify } of this.followers) {
+      notify()
+    }
+  }
+
+  /** Starting and stopping bind and release one port, so they never overlap. */
+  private inTurn<T>(work: () => Promise<T>): Promise<T> {
+    const turn = this.changing.then(work, work)
+    this.changing = turn.catch(() => undefined)
+    return turn
+  }
+}
