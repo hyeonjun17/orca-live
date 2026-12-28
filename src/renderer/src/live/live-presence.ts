@@ -1,9 +1,10 @@
 import { create } from 'zustand'
-import type {
-  LivePosition,
-  LivePresence,
-  LivePresenceFrame,
-  LiveSessionState
+import {
+  liveAccessAllowsWork,
+  type LivePosition,
+  type LivePresence,
+  type LivePresenceFrame,
+  type LiveSessionState
 } from '#shared/live/live-session-contract'
 import { workspaceOwnerKeys } from '@/lib/workspace/ownership/worktree-runtime-owner-state'
 import {
@@ -87,7 +88,7 @@ function startPublishing(
         ? null
         : {
             ...local.presence,
-            preview: me?.access === 'work' ? local.presence.preview : undefined,
+            preview: liveAccessAllowsWork(me?.access) ? local.presence.preview : undefined,
             pointer
           }
     const fingerprint = JSON.stringify(presence)

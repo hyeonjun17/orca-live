@@ -16,7 +16,15 @@ export const LiveSubscribe = lazyZodSchema(() =>
 export const LiveUnsubscribe = lazyZodSchema(() => z.object({ subscriptionId: z.string().min(1) }))
 
 export const LiveSetGuestAccess = lazyZodSchema(() =>
-  z.object({ access: z.enum(['view', 'work']) })
+  z.object({
+    // A decline clears the pending request without replaying the owner's last view of the grant.
+    access: z.enum(['view', 'work', 'full']).nullable(),
+    guestId: z.string().min(1).optional()
+  })
+)
+
+export const LiveRequestWork = lazyZodSchema(() =>
+  z.object({ access: z.enum(['work', 'full']).optional() })
 )
 
 export const LivePublishPresence = lazyZodSchema(() => {

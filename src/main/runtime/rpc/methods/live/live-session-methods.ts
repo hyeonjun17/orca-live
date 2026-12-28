@@ -1,5 +1,6 @@
 import {
   LivePublishPresence,
+  LiveRequestWork,
   LiveSetGuestAccess,
   LiveStart,
   LiveSubscribe,
@@ -72,17 +73,16 @@ export const LIVE_SESSION_METHODS = [
     name: 'live.setGuestAccess',
     ...OWNER_ONLY,
     params: LiveSetGuestAccess,
-    handler: async ({ access }, context) => {
-      live(context).setGuestAccess(access)
-      return { access }
-    }
+    handler: async ({ access, guestId }, context) => ({
+      access: live(context).setGuestAccess(access, guestId)
+    })
   }),
   defineMethod({
     name: 'live.requestWork',
     ...EVERY_PEER,
-    params: null,
-    handler: async (_params, context) => {
-      live(context).requestWork(callerPeer(context).peerId)
+    params: LiveRequestWork,
+    handler: async ({ access }, context) => {
+      live(context).requestWork(callerPeer(context).peerId, access)
       return { asked: true }
     }
   }),

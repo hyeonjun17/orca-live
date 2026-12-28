@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import {
   LIVE_NAME_MAX_CHARACTERS,
+  liveAccessAllowsWork,
+  type LiveAccessRequest,
   type LiveGuestAccess,
   type LiveInvites,
   type LivePeer,
@@ -39,7 +41,7 @@ type Session = {
   owner: LiveCredential
   guest: LiveCredential
   guestAccess: LiveGuestAccess
-  guestAsks: boolean
+  guestRequest: LiveAccessRequest | null
 }
 
 type Follower = {
@@ -78,7 +80,7 @@ export class LiveSessionService {
           owner: mintLiveCredential('owner', id),
           guest: mintLiveCredential('guest', id),
           guestAccess: 'view',
-          guestAsks: false
+          guestRequest: null
         }
         this.changed()
       }
@@ -114,28 +116,40 @@ export class LiveSessionService {
     this.seatNames.delete(session.guest.seatId)
     session.guest = mintLiveCredential('guest', session.id)
     session.guestAccess = 'view'
-    session.guestAsks = false
+    session.guestRequest = null
     this.host.closeEndedSockets()
     this.changed()
     return this.invites()
   }
 
-  setGuestAccess(access: LiveGuestAccess): void {
+  setGuestAccess(access: LiveGuestAccess | null, guestId?: string): LiveGuestAccess {
     const session = this.required()
-    session.guestAccess = access
-    session.guestAsks = false
+    // A delayed approval must not grant access to a replacement guest.
+    if (guestId !== undefined && guestId !== session.guest.seatId) {
+      throw new Error('live_guest_changed')
+    }
+    if (access !== null) {
+      session.guestAccess = access
+    }
+    session.guestRequest = null
     this.changed()
+    return session.guestAccess
   }
 
-  requestWork(seatId: string | undefined): void {
+  requestWork(seatId: string | undefined, access: LiveAccessRequest = 'work'): void {
     const session = this.required()
     if (session.guest.seatId !== seatId) {
       throw new Error('live_guest_only')
     }
-    if (session.guestAccess !== 'work') {
-      session.guestAsks = true
-      this.changed()
+    if (
+      session.guestAccess === 'full' ||
+      session.guestAccess === access ||
+      session.guestRequest === access
+    ) {
+      return
     }
+    session.guestRequest = access
+    this.changed()
   }
 
   signIn(token: string): LiveSeat | null {
@@ -149,8 +163,12 @@ export class LiveSessionService {
   }
 
   /** Read at each call and each input frame, so a withdrawn permission stops at once. */
+  guestAccessFor(seatId: string): LiveGuestAccess {
+    return this.session?.guest.seatId === seatId ? this.session.guestAccess : 'view'
+  }
+
   guestMayWork(seatId: string): boolean {
-    return this.session?.guest.seatId === seatId && this.session.guestAccess === 'work'
+    return liveAccessAllowsWork(this.guestAccessFor(seatId))
   }
 
   socketOpened({ seatId }: LiveSeat): void {
@@ -200,7 +218,7 @@ export class LiveSessionService {
     }
     from.nextFrame = now + 30
     let presence = update.presence
-    if (presence && from.role === 'guest' && session.guestAccess !== 'work') {
+    if (presence && from.role === 'guest' && !this.guestMayWork(peerId)) {
       presence = { ...presence, preview: undefined }
     }
     for (const peer of this.followers) {
@@ -281,13 +299,15 @@ export class LiveSessionService {
       role: 'guest',
       connected: guestHere,
       access: session.guestAccess,
-      asksToWork: session.guestAsks
+      asksToWork: session.guestRequest === 'work',
+      requestedAccess: session.guestRequest
     }
     const known = guestHere || this.seatNames.has(seatId)
     return {
       active: true,
       sessionId: session.id,
       endpoint: session.endpoint,
+      supportsFullAccess: true,
       you: peerId,
       peers: [...owners.values(), ...(known ? [guest] : [])]
     }

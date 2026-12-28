@@ -785,6 +785,7 @@ import { CreateProject } from './linear/linear-project-create-params'
 import { LinkPreviewGetParams } from './link-preview/link-preview-params'
 import {
   LivePublishPresence,
+  LiveRequestWork,
   LiveSetGuestAccess,
   LiveStart,
   LiveSubscribe,
@@ -2281,7 +2282,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'live.invites': null,
   'live.presence': LivePublishPresence,
   'live.removeGuest': null,
-  'live.requestWork': null,
+  'live.requestWork': LiveRequestWork,
   'live.setGuestAccess': LiveSetGuestAccess,
   'live.start': LiveStart,
   'live.state': null,

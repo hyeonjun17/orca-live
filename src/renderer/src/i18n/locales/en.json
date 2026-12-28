@@ -37034,10 +37034,11 @@
       "guest": "Guest"
     },
     "access": {
-      "owner": "Full control",
+      "owner": "Session owner",
       "offline": "Not connected",
-      "work": "Can open tabs and type in them",
-      "view": "Can only watch"
+      "work": "Work",
+      "view": "View only",
+      "full": "Full control"
     },
     "panel": {
       "you": "(you)",
@@ -37057,18 +37058,24 @@
     },
     "guest": {
       "asks": "{{name}} asks to work here.",
-      "works": "{{name}} can work here.",
-      "watches": "{{name}} can only watch.",
-      "warning": "They can save project files and open terminals. Commands run as your account on this host, with all its permissions.",
-      "revoke": "Only Let Them Watch",
-      "allow": "Allow Work",
+      "warning": "Work lets guests save files and run commands in their own terminals using your account.",
       "remove": "Remove",
-      "waiting": "Waiting for the Owner",
-      "ask": "Ask to Work"
+      "waiting": "Waiting for work approval",
+      "ask": "Ask to Work",
+      "asksFull": "{{name}} requests full control.",
+      "permissions": "Guest access",
+      "decline": "Decline",
+      "fullWarning": "Full control also lets them type in and close your terminals.",
+      "upgrade": "Update the Live server to enable full control.",
+      "askFull": "Request Full Control",
+      "waitingFull": "Waiting for full control approval",
+      "hasView": "You can view files and watch shared terminals.",
+      "hasWork": "You can save files and control only the terminals you open.",
+      "hasFull": "You can save files and type in or close any shared terminal."
     },
     "status": {
       "off": "Live session",
-      "asking": "Live session, a guest asks to work",
+      "asking": "Live session, a guest requested access",
       "on_one": "Live session, {{count}} person here",
       "on_other": "Live session, {{count}} people here"
     },
@@ -37080,7 +37087,8 @@
       "unreachable": "Can’t reach the session. Check that Tailscale is on and that you are in the owner’s tailnet.",
       "noTailscale": "Tailscale isn’t running on that computer. Turn it on there and try again.",
       "portInUse": "Another program on that computer is using port 6868. Close it and try again.",
-      "generic": "That didn’t work. Try again."
+      "generic": "That didn’t work. Try again.",
+      "guestChanged": "The guest changed. Review their access again."
     }
   }
 }

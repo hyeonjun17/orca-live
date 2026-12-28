@@ -124,7 +124,7 @@ export function installMultiplexSlotFrames(state: TerminalMultiplexConnection): 
     if (
       (frame.opcode === TerminalStreamOpcode.Resize ||
         frame.opcode === TerminalStreamOpcode.ClaimViewport) &&
-      !mayDriveTerminal(runtime, state.callerScope, stream.terminal)
+      !mayDriveTerminal(runtime, state.callerScope, stream.terminal, 'viewport')
     ) {
       return
     }

@@ -143,6 +143,24 @@ describe.each([
     expect(live.resized).toEqual([])
   })
 
+  it('lets Full type on the same owner stream without resizing it, then stops on downgrade', async () => {
+    const live = await liveRuntime()
+    const send = open(live, live.scope, OWNERS)
+    const type = (text: string) => send(TerminalStreamOpcode.Input, encodeTerminalStreamText(text))
+    type('before')
+    live.service.setGuestAccess('full')
+    type('shared')
+    send(TerminalStreamOpcode.Resize, SIZE)
+    send(TerminalStreamOpcode.ClaimViewport, SIZE)
+    await settle()
+    type('queued')
+    live.service.setGuestAccess('work')
+    type('personal')
+    await settle()
+    expect(live.written).toEqual([`${OWNERS}:shared`])
+    expect(live.resized).toEqual([])
+  })
+
   it('reach the guest’s own terminal only while the owner allows work', async () => {
     const live = await liveRuntime()
     const send = open(live, live.scope, GUESTS)
@@ -192,11 +210,29 @@ describe('a live guest’s terminal calls', () => {
     expect(refused('terminal.create', { navigation: 'caller' })).toBe(false)
   })
 
+  it('allows Full to control a named owner terminal but never session settings or its viewport', async () => {
+    const { runtime, service, scope } = await liveRuntime()
+    service.setGuestAccess('full')
+    const denied = (method: string, terminal?: string) =>
+      refuseLiveGuestCall(runtime, scope, method, { terminal }) !== null
+    expect(denied('terminal.send', OWNERS)).toBe(false)
+    expect(denied('terminal.close', OWNERS)).toBe(false)
+    expect(denied('terminal.close')).toBe(true)
+    expect(denied('terminal.resizeForClient', OWNERS)).toBe(true)
+    expect(denied('terminal.updateViewport', GUESTS)).toBe(false)
+    expect(denied('live.stop', OWNERS)).toBe(true)
+    expect(denied('live.setGuestAccess', OWNERS)).toBe(true)
+    service.setGuestAccess('work')
+    expect(denied('terminal.close', OWNERS)).toBe(true)
+    expect(denied('terminal.send', GUESTS)).toBe(false)
+  })
+
   it('lose the terminal with the seat', async () => {
     const { runtime, service, scope } = await liveRuntime()
     service.setGuestAccess('work')
     service.removeGuest()
-    service.setGuestAccess('work')
+    expect(() => service.setGuestAccess('full', scope.seatId)).toThrow('live_guest_changed')
+    service.setGuestAccess('full')
     expect(
       refuseLiveGuestCall(runtime, scope, 'terminal.send', { terminal: GUESTS })
     ).not.toBeNull()
@@ -217,7 +253,7 @@ describe('a live guest’s terminal calls', () => {
     expect(liveGuestTerminalView(runtime, undefined, request)).toBe(request)
   })
 
-  it('close a tab only when the guest opened every terminal in it', async () => {
+  it('require control of every live terminal in the tab, including splits', async () => {
     const { runtime, service, scope } = await liveRuntime()
     service.setGuestAccess('work')
     const pane = (tab: string, leafId: string, terminal: string | null) => ({
@@ -252,6 +288,11 @@ describe('a live guest’s terminal calls', () => {
       expect(await closes(tabId), tabId).toBe(false)
     }
     expect(await closes('owners', { kind: 'runtime-paired', grants: [] })).toBe(true)
+    service.setGuestAccess('full')
+    expect(await closes('owners')).toBe(true)
+    expect(await closes('split')).toBe(true)
+    expect(await closes('file')).toBe(false)
+    expect(await closes('stopped')).toBe(false)
     service.setGuestAccess('view')
     expect(await closes('theirs')).toBe(false)
   })

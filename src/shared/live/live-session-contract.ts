@@ -1,8 +1,13 @@
 // What a live session's people see of each other. The daemon owns this state; clients only read it.
 export type LiveRole = 'owner' | 'guest'
 
-/** `view`: sees everything and changes nothing. `work`: also opens tabs, and types in those. */
-export type LiveGuestAccess = 'view' | 'work'
+/** Work is limited to the guest's terminals. Full also controls the owner's terminals. */
+export type LiveGuestAccess = 'view' | 'work' | 'full'
+export type LiveAccessRequest = Exclude<LiveGuestAccess, 'view'>
+
+export function liveAccessAllowsWork(access: LiveGuestAccess | undefined): boolean {
+  return access === 'work' || access === 'full'
+}
 
 export type LivePeer = {
   /** Assigned by the daemon from the connection's credential, never sent by a client. */
@@ -11,8 +16,9 @@ export type LivePeer = {
   role: LiveRole
   connected: boolean
   access: LiveGuestAccess
-  /** The guest asked to work and the owner has not answered yet. */
+  /** Older clients know only the Work request flag. */
   asksToWork: boolean
+  requestedAccess?: LiveAccessRequest | null
 }
 
 export type LiveSessionState =
@@ -21,6 +27,8 @@ export type LiveSessionState =
       active: true
       sessionId: string
       endpoint: string
+      /** Older servers accept only View and Work. */
+      supportsFullAccess?: true
       /** The reader's own seat. */
       you: string | null
       peers: LivePeer[]

@@ -23,12 +23,14 @@ export function LiveSessionStatusSegment(): React.JSX.Element {
     (count, { session }) => count + (session?.peers.filter((peer) => peer.connected).length ?? 0),
     0
   )
-  const asking = sessions.some(({ me, guest }) => me?.role === 'owner' && guest?.asksToWork)
+  const asking = sessions.some(
+    ({ me, guest }) => me?.role === 'owner' && (guest?.requestedAccess || guest?.asksToWork)
+  )
   const label =
     sessions.length === 0
       ? t('live.status.off', 'Live session')
       : asking
-        ? t('live.status.asking', 'Live session, a guest asks to work')
+        ? t('live.status.asking', 'Live session, a guest requested access')
         : t('live.status.on', 'Live session, {{count}} people here', {
             count: people,
             defaultValue_one: 'Live session, {{count}} person here'

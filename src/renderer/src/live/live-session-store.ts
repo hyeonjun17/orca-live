@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { useWorkspaceRuntimeEnvironmentId } from '@/lib/workspace/ownership/workspace-runtime-environment'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
-import type { LiveSessionState } from '#shared/live/live-session-contract'
+import { liveAccessAllowsWork, type LiveSessionState } from '#shared/live/live-session-contract'
 import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/runtime-client-target'
 
 export const LOCAL_LIVE_HOST = 'local'
@@ -48,7 +48,7 @@ export function useLiveEditorReadOnly(worktreeId?: string, fileHost?: string | n
     const session = states[host]
     return (
       !session?.active ||
-      !session.peers.some((p) => p.peerId === session.you && p.access === 'work')
+      !session.peers.some((p) => p.peerId === session.you && liveAccessAllowsWork(p.access))
     )
   })
 }

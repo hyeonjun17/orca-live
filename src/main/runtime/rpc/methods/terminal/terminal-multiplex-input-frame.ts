@@ -60,9 +60,16 @@ export function handleMultiplexInputFrame(
   const inputSessionId = frame.seq > 0 ? stream.inputSessionId : null
   const sequenced = inputSessionId !== null
   const arrivedAt = performance.now()
+  // A queued sequence must not gain permission while waiting for an earlier write.
+  const allowedOnArrival = mayDriveTerminal(runtime, state.callerScope, stream.terminal)
   // Mark policy-dropped locked/unclaimed input applied so replay cannot run it later; empty sequences fill abandoned slots.
   const deliver = async (): Promise<TerminalInputWriteOutcome> => {
-    if (!text || isInputLocked(state, stream) || isSecondQueryReply(runtime, stream, frame, text)) {
+    if (
+      !allowedOnArrival ||
+      !text ||
+      isInputLocked(state, stream) ||
+      isSecondQueryReply(runtime, stream, frame, text)
+    ) {
       return 'applied'
     }
     const claimed = await inputClaimTail

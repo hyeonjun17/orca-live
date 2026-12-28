@@ -1,4 +1,4 @@
-// How a guest shares the host's tabs: they look at any, start none, and close only their own.
+// A guest can view any tab. Closing a terminal tab requires control over all of its panes.
 import type {
   RuntimeMobileSessionTabsResult,
   RuntimeStatus
@@ -28,7 +28,7 @@ export function guestActivation(
   return callerScope?.kind === 'live-guest' ? { viewOnly: true, intent: 'automatic' } : {}
 }
 
-/** Every terminal of the tab must be one the guest opened: a split can hold the owner's too. */
+/** A single split can contain terminals with different creators. */
 export async function assertMayCloseTab(
   { runtime, callerScope }: Caller,
   params: { tabId: string; retiredChatSessionId?: string },
@@ -46,14 +46,16 @@ export async function assertMayCloseTab(
     named?.type === 'terminal'
       ? tabs.filter((tab) => tab.type === 'terminal' && tab.parentTabId === named.parentTabId)
       : []
-  const theirs =
+  const canClose =
     panes.length > 0 &&
     panes.every(
       (pane) =>
         pane.type === 'terminal' &&
         mayDriveTerminal(runtime, callerScope, pane.terminal ?? undefined)
     )
-  if (!theirs || params.retiredChatSessionId !== undefined) {
-    throw Object.assign(new Error('You can only close tabs you opened.'), { code: 'forbidden' })
+  if (!canClose || params.retiredChatSessionId !== undefined) {
+    throw Object.assign(new Error('You need control of every terminal in this tab to close it.'), {
+      code: 'forbidden'
+    })
   }
 }

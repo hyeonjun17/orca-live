@@ -164,6 +164,43 @@ describe('live session over loopback', () => {
     expect(await openTab()).toMatchObject(FORBIDDEN)
   })
 
+  it('keeps Full requests pending until the owner grants or declines them', async () => {
+    const { guestInvite } = await startSession()
+    const ownerView = await follow(owner, 'A')
+    const guest = connect(parseLiveInvite(guestInvite)!)
+    const guestView = await follow(guest, 'B')
+    const decide = (access: string | null) =>
+      owner.request('live.setGuestAccess', { access }, CALL_MS)
+    const ask = () => guest.request('live.requestWork', { access: 'full' }, CALL_MS)
+    await ask()
+    await vi.waitFor(() =>
+      expect(ownerView.guest()).toMatchObject({ access: 'view', requestedAccess: 'full' })
+    )
+    expect(await guest.request('live.setGuestAccess', { access: 'full' }, CALL_MS)).toMatchObject(
+      FORBIDDEN
+    )
+    await decide('work')
+    await ask()
+    await vi.waitFor(() =>
+      expect(ownerView.guest()).toMatchObject({ access: 'work', requestedAccess: 'full' })
+    )
+    await decide(null)
+    await vi.waitFor(() =>
+      expect(guestView.guest()).toMatchObject({ access: 'work', requestedAccess: null })
+    )
+    await decide('full')
+    await vi.waitFor(() =>
+      expect(guestView.guest()).toMatchObject({ access: 'full', requestedAccess: null })
+    )
+    for (const method of ['live.stop', 'live.removeGuest', 'live.invites', 'live.setGuestAccess']) {
+      expect(await guest.request(method, null, CALL_MS), method).toMatchObject(FORBIDDEN)
+    }
+    await decide('view')
+    // A stale Decline from another owner window cannot restore a previous grant.
+    expect(await decide(null)).toMatchObject({ result: { access: 'view' } })
+    await vi.waitFor(() => expect(guestView.guest()?.access).toBe('view'))
+  })
+
   it('refuses a guest every owner power, in or out of a wrapped call', async () => {
     const { guestInvite } = await startSession()
     const guest = connect(parseLiveInvite(guestInvite)!)

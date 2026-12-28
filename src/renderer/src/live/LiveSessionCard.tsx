@@ -1,13 +1,17 @@
 import React from 'react'
 import { toast } from 'sonner'
-import type { LivePeer } from '#shared/live/live-session-contract'
+import type {
+  LiveAccessRequest,
+  LiveGuestAccess,
+  LivePeer
+} from '#shared/live/live-session-contract'
 import { Button } from '@/components/ui/button'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import {
-  askToWork,
   copyGuestInvite,
   leaveLiveSession,
   removeLiveGuest,
+  requestLiveAccess,
   setLiveGuestAccess,
   stopLiveSession
 } from './live-session-actions'
@@ -18,16 +22,28 @@ import { LiveActivityPanel, peerColor } from './LivePresence'
 const roleLabel = (peer: LivePeer, t: Translate): string =>
   peer.role === 'owner' ? t('live.role.owner', 'Owner') : t('live.role.guest', 'Guest')
 
+function guestAccessLabel(access: LiveGuestAccess, t: Translate): string {
+  switch (access) {
+    case 'view':
+      return t('live.access.view', 'View only')
+    case 'work':
+      return t('live.access.work', 'Work')
+    case 'full':
+      return t('live.access.full', 'Full control')
+  }
+}
+
+function pendingRequest(peer: LivePeer): LiveAccessRequest | null {
+  return peer.requestedAccess ?? (peer.asksToWork ? 'work' : null)
+}
+
 function accessLabel(peer: LivePeer, t: Translate): string {
   if (peer.role === 'owner') {
-    return t('live.access.owner', 'Full control')
+    return t('live.access.owner', 'Session owner')
   }
-  if (!peer.connected) {
-    return t('live.access.offline', 'Not connected')
-  }
-  return peer.access === 'work'
-    ? t('live.access.work', 'Can open tabs and type in them')
-    : t('live.access.view', 'Can only watch')
+  return peer.connected
+    ? guestAccessLabel(peer.access, t)
+    : t('live.access.offline', 'Not connected')
 }
 
 function PeerRow({ peer, me }: { peer: LivePeer; me: boolean }): React.JSX.Element {
@@ -50,48 +66,36 @@ function PeerRow({ peer, me }: { peer: LivePeer; me: boolean }): React.JSX.Eleme
   )
 }
 
-/** Lets the owner answer the guest. Asking and allowing sit together, so an answer is one click. */
 function GuestAccess({ host, guest }: { host: LiveHost; guest: LivePeer }): React.JSX.Element {
   const t = useTranslate()
   const { busy, error, run } = useLiveAction()
   const name = guest.name || t('live.role.guest', 'Guest')
+  const requested = pendingRequest(guest)
+  const levels: LiveGuestAccess[] = host.session?.supportsFullAccess
+    ? ['view', 'work', 'full']
+    : ['view', 'work']
+  const decide = (access: LiveGuestAccess | null) =>
+    run(() => setLiveGuestAccess(host.key, guest.peerId, access))
   return (
-    <div className="space-y-1.5 rounded-md border border-border p-2">
-      <p>
-        {guest.asksToWork
-          ? t('live.guest.asks', '{{name}} asks to work here.', { name })
-          : guest.access === 'work'
-            ? t('live.guest.works', '{{name}} can work here.', { name })
-            : t('live.guest.watches', '{{name}} can only watch.', { name })}
-      </p>
-      {guest.access === 'work' ? null : (
-        <p className="text-2xs text-muted-foreground">
-          {t(
-            'live.guest.warning',
-            'They can save project files and open terminals. Commands run as your account on this host, with all its permissions.'
-          )}
-        </p>
-      )}
-      <div className="flex gap-1.5">
-        {guest.access === 'work' ? (
+    <div className="space-y-2 rounded-md border border-border p-2">
+      <div className="flex items-center justify-between gap-2">
+        <span className="min-w-0 break-words font-medium">
+          {requested === 'full'
+            ? t('live.guest.asksFull', '{{name}} requests full control.', { name })
+            : requested === 'work'
+              ? t('live.guest.asks', '{{name}} asks to work here.', { name })
+              : t('live.guest.permissions', 'Guest access')}
+        </span>
+        {requested ? (
           <Button
             size="xs"
-            variant="secondary"
+            variant="ghost"
             disabled={busy}
-            onClick={() => run(() => setLiveGuestAccess(host.key, 'view'))}
+            onClick={() => decide(host.session?.supportsFullAccess ? null : 'view')}
           >
-            {t('live.guest.revoke', 'Only Let Them Watch')}
+            {t('live.guest.decline', 'Decline')}
           </Button>
-        ) : (
-          <Button
-            size="xs"
-            variant="secondary"
-            disabled={busy}
-            onClick={() => run(() => setLiveGuestAccess(host.key, 'work'))}
-          >
-            {t('live.guest.allow', 'Allow Work')}
-          </Button>
-        )}
+        ) : null}
         <Button
           size="xs"
           variant="ghost"
@@ -101,6 +105,32 @@ function GuestAccess({ host, guest }: { host: LiveHost; guest: LivePeer }): Reac
           {t('live.guest.remove', 'Remove')}
         </Button>
       </div>
+      <div className="flex flex-wrap gap-1.5">
+        {levels.map((level) => (
+          <Button
+            key={level}
+            size="xs"
+            variant={level === guest.access ? 'default' : 'secondary'}
+            aria-pressed={level === guest.access}
+            disabled={busy || level === guest.access}
+            onClick={() => decide(level)}
+          >
+            {guestAccessLabel(level, t)}
+          </Button>
+        ))}
+      </div>
+      <p className="text-2xs text-muted-foreground">
+        {t(
+          'live.guest.warning',
+          'Work lets guests save files and run commands in their own terminals using your account.'
+        )}{' '}
+        {host.session?.supportsFullAccess
+          ? t(
+              'live.guest.fullWarning',
+              'Full control also lets them type in and close your terminals.'
+            )
+          : t('live.guest.upgrade', 'Update the Live server to enable full control.')}
+      </p>
       {error ? <p className="text-2xs text-destructive">{error}</p> : null}
     </div>
   )
@@ -144,20 +174,43 @@ function OwnerActions({ host }: { host: LiveHost }): React.JSX.Element {
 function GuestActions({ host, me }: { host: LiveHost; me: LivePeer }): React.JSX.Element {
   const t = useTranslate()
   const { busy, error, run } = useLiveAction()
+  const requested = pendingRequest(me)
   return (
     <>
-      <div className="flex items-center gap-1.5">
-        {me.access === 'work' ? null : (
+      <p className="text-2xs text-muted-foreground">
+        {me.access === 'full'
+          ? t('live.guest.hasFull', 'You can save files and type in or close any shared terminal.')
+          : me.access === 'work'
+            ? t('live.guest.hasWork', 'You can save files and control only the terminals you open.')
+            : t('live.guest.hasView', 'You can view files and watch shared terminals.')}
+      </p>
+      {requested ? (
+        <p role="status">
+          {requested === 'full'
+            ? t('live.guest.waitingFull', 'Waiting for full control approval')
+            : t('live.guest.waiting', 'Waiting for work approval')}
+        </p>
+      ) : null}
+      <div className="flex flex-wrap items-center gap-1.5">
+        {!requested && me.access === 'view' ? (
           <Button
             size="xs"
-            disabled={busy || me.asksToWork}
-            onClick={() => run(() => askToWork(host.key))}
+            disabled={busy}
+            onClick={() => run(() => requestLiveAccess(host.key, 'work'))}
           >
-            {me.asksToWork
-              ? t('live.guest.waiting', 'Waiting for the Owner')
-              : t('live.guest.ask', 'Ask to Work')}
+            {t('live.guest.ask', 'Ask to Work')}
           </Button>
-        )}
+        ) : null}
+        {!requested && me.access !== 'full' && host.session?.supportsFullAccess ? (
+          <Button
+            size="xs"
+            variant="secondary"
+            disabled={busy}
+            onClick={() => run(() => requestLiveAccess(host.key, 'full'))}
+          >
+            {t('live.guest.askFull', 'Request Full Control')}
+          </Button>
+        ) : null}
         {host.joined ? (
           <Button
             size="xs"

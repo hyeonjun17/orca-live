@@ -1,4 +1,8 @@
-import type { LiveGuestAccess, LiveInvites } from '#shared/live/live-session-contract'
+import type {
+  LiveAccessRequest,
+  LiveGuestAccess,
+  LiveInvites
+} from '#shared/live/live-session-contract'
 import { translate } from '@/i18n/i18n'
 import { refreshRuntimeSidebar } from '@/hooks/ipc-events/workspace-catalog/runtime-sidebar-refresh'
 import { readIpcErrorDetail } from '@/runtime/errors/ipc-error'
@@ -12,14 +16,18 @@ export const startLiveSession = (host: LiveHostKey): Promise<LiveInvites> =>
 export const stopLiveSession = (host: LiveHostKey): Promise<unknown> =>
   callRuntimeRpc(liveTargetOf(host), 'live.stop', null)
 
-export const setLiveGuestAccess = (host: LiveHostKey, access: LiveGuestAccess): Promise<unknown> =>
-  callRuntimeRpc(liveTargetOf(host), 'live.setGuestAccess', { access })
+export const setLiveGuestAccess = (
+  host: LiveHostKey,
+  guestId: string,
+  access: LiveGuestAccess | null
+): Promise<unknown> =>
+  callRuntimeRpc(liveTargetOf(host), 'live.setGuestAccess', { guestId, access })
 
 export const removeLiveGuest = (host: LiveHostKey): Promise<unknown> =>
   callRuntimeRpc(liveTargetOf(host), 'live.removeGuest', null)
 
-export const askToWork = (host: LiveHostKey): Promise<unknown> =>
-  callRuntimeRpc(liveTargetOf(host), 'live.requestWork', null)
+export const requestLiveAccess = (host: LiveHostKey, access: LiveAccessRequest): Promise<unknown> =>
+  callRuntimeRpc(liveTargetOf(host), 'live.requestWork', { access })
 
 export async function copyGuestInvite(host: LiveHostKey): Promise<void> {
   const { guestInvite } = await callRuntimeRpc<LiveInvites>(
@@ -84,6 +92,9 @@ function joinFailureText(failure: { kind: string; message: string; errorCode?: s
 /** A refused or failed session call in words. */
 export function liveErrorText(error: unknown): string {
   const message = readIpcErrorDetail(error) ?? ''
+  if (message.includes('live_guest_changed')) {
+    return translate('live.error.guestChanged', 'The guest changed. Review their access again.')
+  }
   if (message.includes('live_tailscale_unavailable')) {
     return translate(
       'live.error.noTailscale',

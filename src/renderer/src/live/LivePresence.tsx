@@ -1,6 +1,11 @@
 import { createPortal } from 'react-dom'
 import { FilePenLine, MessageSquare, MousePointer2, Terminal } from 'lucide-react'
-import type { LivePeer, LivePresence, LiveRole } from '#shared/live/live-session-contract'
+import {
+  liveAccessAllowsWork,
+  type LivePeer,
+  type LivePresence,
+  type LiveRole
+} from '#shared/live/live-session-contract'
 import { Button } from '@/components/ui/button'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { sameLiveSurface, type LiveView } from './live-presence-surfaces'
@@ -197,7 +202,7 @@ export function LiveActivityPanel({ host }: { host: LiveHost }): React.JSX.Eleme
         <p className="text-2xs text-muted-foreground">
           {view?.paused
             ? t('live.activity.paused', 'Cursor and draft sharing paused. Terminals remain shared.')
-            : host.me?.access === 'work'
+            : liveAccessAllowsWork(host.me?.access)
               ? t('live.activity.sharing', 'Sharing your cursor, current edit and chat draft.')
               : t('live.activity.watching', 'Sharing your cursor and current tab.')}
         </p>

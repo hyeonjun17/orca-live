@@ -40,8 +40,11 @@ export function registerTerminalSubscribeBinaryControlFrames(
   }
   let inputTail: Promise<unknown> = Promise.resolve()
   return registerBinaryStreamHandler(streamId, (frame) => {
-    // Input, resize and claim are all this stream takes; a live guest needs the terminal for each.
-    if (controls.isClosed() || !mayDriveTerminal(runtime, args.callerScope, params.terminal)) {
+    const action = frame.opcode === TerminalStreamOpcode.Input ? 'control' : 'viewport'
+    if (
+      controls.isClosed() ||
+      !mayDriveTerminal(runtime, args.callerScope, params.terminal, action)
+    ) {
       return
     }
     if (frame.opcode === TerminalStreamOpcode.Input) {
@@ -58,6 +61,7 @@ export function registerTerminalSubscribeBinaryControlFrames(
         .then(() => claimTail)
         .then(async (claimed) => {
           if (
+            controls.isClosed() ||
             !claimed ||
             !mayDriveTerminal(runtime, args.callerScope, params.terminal) ||
             isTerminalInputLockedForClient(runtime, ptyId, params.client)

@@ -15,18 +15,22 @@ export function denyLiveGuestMethod(methodName: string): string | null {
     : null
 }
 
-/** Whether this caller may type in, resize or end a terminal. Everyone but a guest is unaffected. */
+/** Full control includes the owner's terminals, but keeps their viewport under their control. */
 export function mayDriveTerminal(
   runtime: object,
   scope: RpcCallerScope | undefined,
-  terminal: string | undefined
+  terminal: string | undefined,
+  action: 'control' | 'viewport' = 'control'
 ): boolean {
   if (scope?.kind !== 'live-guest') {
     return true
   }
+  const access = liveSessionServiceOf(runtime)?.guestAccessFor(scope.seatId)
+  if (!terminal?.trim() || !access || access === 'view') {
+    return false
+  }
   return (
-    terminal !== undefined &&
-    liveSessionServiceOf(runtime)?.guestMayWork(scope.seatId) === true &&
+    (access === 'full' && action === 'control') ||
     pairedCreatorOfTerminal(terminal) === scope.seatId
   )
 }
@@ -47,6 +51,9 @@ export function refuseLiveGuestCall(
     return 'A guest cannot move another person’s screen.'
   }
   const methodClass = liveGuestMethodClass(methodName)
+  if (methodClass === 'refused') {
+    return denyLiveGuestMethod(methodName)
+  }
   if (methodClass === 'view') {
     return null
   }
@@ -57,12 +64,16 @@ export function refuseLiveGuestCall(
     return null
   }
   const terminal = field(params, 'terminal')
-  return typeof terminal === 'string' && mayDriveTerminal(runtime, scope, terminal)
+  const action =
+    methodName === 'terminal.updateViewport' || methodName === 'terminal.resizeForClient'
+      ? 'viewport'
+      : 'control'
+  return typeof terminal === 'string' && mayDriveTerminal(runtime, scope, terminal, action)
     ? null
     : NOT_YOURS
 }
 
-/** A guest's view never sizes a terminal it may not drive, and never counts as a phone's. */
+/** A guest's view never sizes the owner's terminal or counts as a phone's. */
 export function liveGuestTerminalView<
   T extends {
     terminal: string
@@ -76,6 +87,8 @@ export function liveGuestTerminalView<
   return {
     ...request,
     ...(request.client ? { client: { ...request.client, type: 'desktop' } } : {}),
-    ...(mayDriveTerminal(runtime, scope, request.terminal) ? {} : { viewport: undefined })
+    ...(mayDriveTerminal(runtime, scope, request.terminal, 'viewport')
+      ? {}
+      : { viewport: undefined })
   }
 }
