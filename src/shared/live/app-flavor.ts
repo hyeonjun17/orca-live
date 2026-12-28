@@ -5,6 +5,8 @@ type AppFlavor = {
   appId: string
   /** Under the home folder: `~/<homeDir>` holds this app's own state. */
   homeDir: string
+  /** Under the home folder: new projects and worktrees go in `~/<workDir>`. */
+  workDir: string
   /** Under the home folder of an SSH host: where its server is installed. */
   remoteInstallDir: string
   /** Under the platform's app data folder. */
@@ -25,6 +27,7 @@ const UPSTREAM: AppFlavor = {
   appName: 'Orca',
   appId: 'com.stablyai.orca',
   homeDir: '.orca',
+  workDir: 'orca',
   remoteInstallDir: '.orca-remote',
   userDataDir: 'orca',
   devUserDataDir: 'orca-dev',
@@ -41,6 +44,7 @@ const LIVE: AppFlavor = {
   appName: 'Orca Live',
   appId: 'com.orca-live.desktop',
   homeDir: '.orca-live',
+  workDir: 'orca-live',
   remoteInstallDir: '.orca-live-remote',
   userDataDir: 'orca-live',
   devUserDataDir: 'orca-live-dev',

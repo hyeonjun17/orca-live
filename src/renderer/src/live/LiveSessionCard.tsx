@@ -13,6 +13,7 @@ import {
 } from './live-session-actions'
 import type { LiveHost } from './use-live-hosts'
 import { useLiveAction } from './use-live-action'
+import { LiveActivityPanel, peerColor } from './LivePresence'
 
 const roleLabel = (peer: LivePeer, t: Translate): string =>
   peer.role === 'owner' ? t('live.role.owner', 'Owner') : t('live.role.guest', 'Guest')
@@ -35,7 +36,8 @@ function PeerRow({ peer, me }: { peer: LivePeer; me: boolean }): React.JSX.Eleme
     <li className="flex items-center gap-2">
       <span
         aria-hidden
-        className={`size-1.5 shrink-0 rounded-full ${peer.connected ? 'bg-status-success' : 'bg-muted-foreground/40'}`}
+        className="size-1.5 shrink-0 rounded-full bg-muted-foreground/40"
+        style={{ backgroundColor: peer.connected ? peerColor(peer.role) : undefined }}
       />
       <span className="min-w-0 truncate font-medium">
         {peer.name || roleLabel(peer, t)}
@@ -66,7 +68,7 @@ function GuestAccess({ host, guest }: { host: LiveHost; guest: LivePeer }): Reac
         <p className="text-2xs text-muted-foreground">
           {t(
             'live.guest.warning',
-            'Allowing it lets them open terminals. Commands there run as your account on this computer, with everything it can reach.'
+            'They can save project files and open terminals. Commands run as your account on this host, with all its permissions.'
           )}
         </p>
       )}
@@ -190,6 +192,7 @@ export function LiveSessionCard({ host }: { host: LiveHost }): React.JSX.Element
           <PeerRow key={peer.peerId} peer={peer} me={peer.peerId === session.you} />
         ))}
       </ul>
+      <LiveActivityPanel host={host} />
       {me?.role === 'owner' ? <OwnerActions host={host} /> : null}
       {me?.role === 'guest' ? <GuestActions host={host} me={me} /> : null}
     </section>

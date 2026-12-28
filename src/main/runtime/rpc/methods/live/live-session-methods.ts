@@ -1,4 +1,5 @@
 import {
+  LivePublishPresence,
   LiveSetGuestAccess,
   LiveStart,
   LiveSubscribe,
@@ -18,10 +19,13 @@ function live({ runtime }: Pick<RpcContext, 'runtime'>): LiveSessionService {
 }
 
 /** Who is calling, from what their connection proved. */
-function callerPeer({ callerScope, pairedDeviceId, windowKey }: RpcContext) {
+function callerPeer({ callerScope, pairedDeviceId, connectionId, windowKey }: RpcContext) {
   return callerScope?.kind === 'live-guest'
     ? { peerId: callerScope.seatId, role: 'guest' as const }
-    : { peerId: `owner:${pairedDeviceId ?? windowKey ?? 'host'}`, role: 'owner' as const }
+    : {
+        peerId: `owner:${pairedDeviceId ?? connectionId ?? windowKey ?? 'host'}`,
+        role: 'owner' as const
+      }
 }
 
 let subscriptionSeq = 0
@@ -88,6 +92,14 @@ export const LIVE_SESSION_METHODS = [
     params: null,
     handler: async (_params, context) => live(context).stateFor(callerPeer(context).peerId)
   }),
+  defineMethod({
+    name: 'live.presence',
+    ...EVERY_PEER,
+    params: LivePublishPresence,
+    handler: async (params, context) => ({
+      delivered: live(context).publish(callerPeer(context).peerId, params)
+    })
+  }),
   defineStreamingMethod({
     name: 'live.subscribe',
     ...EVERY_PEER,
@@ -100,8 +112,10 @@ export const LIVE_SESSION_METHODS = [
       const send = (frame: LiveSubscriptionFrame): void => emit(frame)
       await new Promise<void>((resolve) => {
         const release = (): void => runtime.cleanupSubscription(key)
-        const unfollow = service.follow({ ...callerPeer(context), name }, (state) =>
-          send({ type: 'state', subscriptionId, state })
+        const unfollow = service.follow(
+          { ...callerPeer(context), name, subscriptionId },
+          (state) => send({ type: 'state', subscriptionId, state }),
+          send
         )
         runtime.registerSubscriptionCleanup(
           key,

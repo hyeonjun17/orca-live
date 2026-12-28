@@ -4,6 +4,11 @@ import { existsSync, lstatSync, readlinkSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import path from 'node:path'
 
+// Background builds and isolated desktop tests must leave the user's global Orca CLI alone.
+if (process.env.ORCA_BACKGROUND_LAUNCH === '1') {
+  process.exit(0)
+}
+
 const scriptDir = import.meta.dirname
 const source = path.join(scriptDir, '../launch/orca-dev.mjs')
 

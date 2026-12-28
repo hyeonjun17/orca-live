@@ -33,6 +33,7 @@ import { useWslHostStartCardReplacesPaneError } from '../pty-transport/recovery/
 import { terminalPaneMenuAddToChat } from '../clipboard/terminal-pane-menu-copy-actions'
 import { useDocumentDarkTheme } from '@/hooks/theme/use-document-dark-theme'
 import { useTranslate } from '@/i18n/use-translate'
+import { useLiveTerminal } from '@/live/live-surface-registry'
 
 const TerminalContextMenu = lazy(() => import('../context-menu/TerminalContextMenu'))
 
@@ -60,6 +61,7 @@ export function TerminalPaneSurface({ groups }: { groups: TerminalPaneGroups }):
   const { openQuickCommandEditor, quickCommandRepoId, quickCommandRepoLabel } = groups.quickCommands
   const { handleCancelClose, handleConfirmClose, handleRequestClosePane } = groups.closeActions
   const { terminalMountPhase, terminalManager } = groups.mount
+  useLiveTerminal(worktreeId, tabId, isVisible ? terminalManager : null)
   const { handleRemoveTitle, handleRenameBlur, handleRenameCancel, handleRenameSubmit } =
     groups.renameActions
   const {

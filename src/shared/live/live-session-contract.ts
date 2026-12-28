@@ -26,8 +26,32 @@ export type LiveSessionState =
       peers: LivePeer[]
     }
 
+export const LIVE_PREVIEW_LIMIT = 1024
+
+export type LivePosition = { line: number; column: number }
+
+/** Coordinates belong to a document or a terminal grid, never to the desktop. */
+export type LivePresence = {
+  worktreeId: string
+  surface:
+    | { kind: 'terminal'; tabId: string; leafId: string; title: string }
+    | { kind: 'file'; path: string; editing: boolean }
+    | { kind: 'chat'; tabId: string }
+  caret?: LivePosition
+  pointer?: LivePosition
+  preview?: string
+}
+
+export type LivePresenceFrame = {
+  type: 'presence'
+  peerId: string
+  sessionId: string
+  presence: LivePresence | null
+}
+
 export type LiveSubscriptionFrame =
   | { type: 'state'; subscriptionId: string; state: LiveSessionState }
+  | LivePresenceFrame
   | { type: 'end' }
 
 export type LiveInvites = { guestInvite: string; ownerInvite: string }

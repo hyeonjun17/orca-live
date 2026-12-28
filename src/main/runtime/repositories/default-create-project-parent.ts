@@ -1,6 +1,7 @@
 import { homedir } from 'node:os'
 import { isAbsolute, join } from 'node:path'
 import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
+import { APP_FLAVOR } from '../../../shared/live/app-flavor'
 import { getDefaultWorkspaceDir } from '../../../shared/orca-profiles/constants'
 import { normalizeRuntimePathForComparison } from '../../../shared/file-access/cross-platform-path'
 
@@ -20,5 +21,5 @@ export function getDefaultCreateProjectParent(
 }
 
 export function defaultProjectsDirectory(home: string): string {
-  return join(home, 'orca', 'projects')
+  return join(home, APP_FLAVOR.workDir, 'projects')
 }

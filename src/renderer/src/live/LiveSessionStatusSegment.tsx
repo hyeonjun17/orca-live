@@ -7,6 +7,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { useTranslate } from '@/i18n/use-translate'
 import { useLiveSessionStore } from './live-session-store'
 import { useLiveHosts } from './use-live-hosts'
+import { LiveActivityIndicator } from './LivePresence'
 
 const LiveSessionPanel = lazyWithPreload(() =>
   import('./LiveSessionPanel').then((module) => ({ default: module.LiveSessionPanel }))
@@ -48,6 +49,9 @@ export function LiveSessionStatusSegment(): React.JSX.Element {
               aria-label={label}
             >
               <Users className={sessions.length > 0 ? 'size-3 text-foreground' : 'size-3'} />
+              {sessions.map((host) => (
+                <LiveActivityIndicator host={host} key={host.key} />
+              ))}
               {sessions.length > 0 ? (
                 <span className="text-2xs font-medium tabular-nums">{people}</span>
               ) : null}
@@ -66,7 +70,7 @@ export function LiveSessionStatusSegment(): React.JSX.Element {
         align="end"
         sideOffset={8}
         {...STATUS_BAR_CONTEXT_MENU_EXEMPT_PROPS}
-        className="w-88 max-w-[calc(100vw-2rem)] p-0"
+        className="max-h-[min(85vh,var(--radix-popover-content-available-height))] w-88 max-w-[calc(100vw-2rem)] overflow-y-auto p-0 scrollbar-sleek"
       >
         <LiveSessionPanel.WithFallback fallback={null} hosts={hosts} />
       </PopoverContent>

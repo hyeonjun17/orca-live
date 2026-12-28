@@ -19,6 +19,7 @@ export {
   sanitizeWorktreeName,
   sanitizeWorktreeBranchName
 } from './worktree-name-sanitization'
+import { APP_FLAVOR } from '../../../shared/live/app-flavor'
 
 export function ensurePathWithinWorkspace(targetPath: string, workspaceDir: string): string {
   const resolvedWorkspaceDir = resolve(workspaceDir)
@@ -167,7 +168,7 @@ function workspaceRootForMirrorHome(
 ): string {
   // Desktop absolute roots must mirror into WSL; repo-relative roots already resolve inside the distro.
   return wslHome
-    ? win32.join(wslHome, 'orca', 'workspaces')
+    ? win32.join(wslHome, APP_FLAVOR.workDir, 'workspaces')
     : resolveWorkspaceDirForRepo(repoPath, workspaceDir)
 }
 

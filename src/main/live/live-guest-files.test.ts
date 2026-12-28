@@ -3,9 +3,10 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 import { installFakeAppEnvironment } from '../../../config/scripts/test-runtime/environment/vitest-host-ports-setup'
 import { parseLiveInvite } from '#shared/live/live-invite'
+import { getDiskBaselineSignature } from '#shared/file-write/disk-baseline-signature'
 import type { LiveInvites } from '#shared/live/live-session-contract'
 import { RemoteRuntimeSharedControlConnection } from '#shared/remote-runtime/control/remote-runtime-shared-control-connection'
 import { pairedRuntimeConnectionFromOffer } from '#shared/remote-runtime/pairing/paired-runtime-connection'
@@ -34,6 +35,9 @@ async function serveProject(kind: 'folder' | 'git'): Promise<void> {
   invalidateAuthorizedRootsCache()
   base = realpathSync(mkdtempSync(join(tmpdir(), 'orca-live-files-')))
   installFakeAppEnvironment({ getPath: (name) => join(base, 'app', name) })
+  // Adding a project makes the default workspace folder, which must not be this computer's own.
+  vi.stubEnv('HOME', join(base, 'home'))
+  vi.stubEnv('USERPROFILE', join(base, 'home'))
   const project = join(base, 'project')
   mkdirSync(join(project, 'docs'), { recursive: true })
   mkdirSync(join(base, 'outside'))
@@ -94,6 +98,7 @@ afterEach(async () => {
   owner.close()
   await server.stop()
   await closeTestStores()
+  vi.unstubAllEnvs()
   rmSync(base, { recursive: true, force: true })
 })
 
@@ -101,6 +106,42 @@ const call = async (method: string, params: object): Promise<string> =>
   JSON.stringify(
     await guest.request(method, { worktree, ...params }, CALL_MS).catch((error: Error) => error)
   )
+
+it('allows a guest to save an existing project file only while approved and still current', async () => {
+  await serveProject('git')
+  const save = (relativePath: string, expected = 'inside the project', content = 'from guest') =>
+    guest.request(
+      'files.writeIfUnchanged',
+      {
+        worktree,
+        relativePath,
+        content,
+        expectedExecutionHostId: 'local',
+        diskPrecondition: {
+          expectedSignature: getDiskBaselineSignature(expected),
+          allowMissing: true
+        }
+      },
+      CALL_MS
+    )
+  const file = 'docs/readme.md'
+  expect(await save(file)).toMatchObject({ ok: false })
+  await owner.request('live.setGuestAccess', { access: 'work' }, CALL_MS)
+  expect(await save(file)).toMatchObject({ ok: true, result: { ok: true } })
+  expect(await save(file, 'inside the project', 'stale')).toMatchObject({
+    ok: true,
+    result: { ok: false }
+  })
+  expect(await save('linked-file.md', SECRET)).toMatchObject({ ok: false })
+  // Manual Save normally permits recreating a deleted file. That choice belongs to the owner.
+  const removed = join(base, 'project', 'docs', 'removed.md')
+  writeFileSync(removed, 'before deletion')
+  rmSync(removed)
+  expect(await save('docs/removed.md', 'before deletion')).toMatchObject({ ok: false })
+  await owner.request('live.setGuestAccess', { access: 'view' }, CALL_MS)
+  expect(await save(file, 'from guest', 'late')).toMatchObject({ ok: false })
+  expect(await call('files.read', { relativePath: file })).toContain('from guest')
+})
 
 it.each(['folder', 'git'] as const)('serves a %s project and nothing outside it', async (kind) => {
   await serveProject(kind)

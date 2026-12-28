@@ -37017,6 +37017,18 @@
     }
   },
   "live": {
+    "activity": {
+      "terminal": "Terminal",
+      "prompt": "Chat prompt",
+      "editing": "Editing {{path}}",
+      "go": "Go to tab",
+      "sharing": "Sharing your cursor, current edit and chat draft.",
+      "watching": "Sharing your cursor and current tab.",
+      "paused": "Cursor and draft sharing paused. Terminals remain shared.",
+      "pause": "Pause",
+      "resume": "Resume",
+      "unavailable": "This tab is not available on this computer."
+    },
     "role": {
       "owner": "Owner",
       "guest": "Guest"
@@ -37040,14 +37052,14 @@
       "joinTitle": "Join with an invite",
       "join": "Join",
       "title": "Live session",
-      "startHelp": "Invite one person over Tailscale. They see every project on the computer you pick.",
+      "startHelp": "For remote work, choose the SSH server on your tailnet. Your guest can see all projects on that host, the line you’re editing and your chat drafts.",
       "invitePlaceholder": "orca-live://join?code=…"
     },
     "guest": {
       "asks": "{{name}} asks to work here.",
       "works": "{{name}} can work here.",
       "watches": "{{name}} can only watch.",
-      "warning": "Allowing it lets them open terminals. Commands there run as your account on this computer, with everything it can reach.",
+      "warning": "They can save project files and open terminals. Commands run as your account on this host, with all its permissions.",
       "revoke": "Only Let Them Watch",
       "allow": "Allow Work",
       "remove": "Remove",

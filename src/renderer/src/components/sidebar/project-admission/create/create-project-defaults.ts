@@ -1,3 +1,5 @@
+import { APP_FLAVOR } from '#shared/live/app-flavor'
+
 export type GitAvailability = 'checking' | 'available' | 'unavailable' | 'unknown'
 
 function pathSeparatorFor(pathValue: string): '/' | '\\' {
@@ -6,9 +8,10 @@ function pathSeparatorFor(pathValue: string): '/' | '\\' {
 
 /** Use ~ only for recognized OS home layouts; suffix-matching arbitrary orca/projects paths would mislabel them. */
 function isHomeProjectsFallback(pathValue: string): boolean {
-  return /^(?:\/(?:Users|home)\/[^/]+|[A-Za-z]:[\\/]Users[\\/][^\\/]+)[\\/]orca[\\/]projects$/.test(
+  const home = /^(?:\/(?:Users|home)\/[^/]+|[A-Za-z]:[\\/]Users[\\/][^\\/]+)(?=[\\/])/.exec(
     pathValue
-  )
+  )?.[0]
+  return home !== undefined && pathValue === getDefaultCreateProjectParent(home)
 }
 
 function trimTrailingSeparators(pathValue: string): string {
@@ -40,7 +43,10 @@ export function getDefaultCreateProjectParent(homeDir: string): string {
   if (!trimmedHomeDir) {
     return ''
   }
-  return joinCreateProjectPath(joinCreateProjectPath(trimmedHomeDir, 'orca'), 'projects')
+  return joinCreateProjectPath(
+    joinCreateProjectPath(trimmedHomeDir, APP_FLAVOR.workDir),
+    'projects'
+  )
 }
 
 export function formatCreateProjectParentSummary({
@@ -69,7 +75,7 @@ export function formatCreateProjectParentSummary({
     !isRemoteHost &&
     isHomeProjectsFallback(trimmedParent)
   ) {
-    return '~/orca/projects'
+    return `~/${APP_FLAVOR.workDir}/projects`
   }
   return trimmedParent
 }

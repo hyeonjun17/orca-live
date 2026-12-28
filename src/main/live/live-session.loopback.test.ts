@@ -4,7 +4,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { parseLiveInvite } from '#shared/live/live-invite'
-import type { LiveInvites, LiveSessionState } from '#shared/live/live-session-contract'
+import type {
+  LiveInvites,
+  LiveSessionState,
+  LiveSubscriptionFrame,
+  LivePresenceFrame
+} from '#shared/live/live-session-contract'
 import { RemoteRuntimeSharedControlConnection } from '#shared/remote-runtime/control/remote-runtime-shared-control-connection'
 import { pairedRuntimeConnectionFromOffer } from '#shared/remote-runtime/pairing/paired-runtime-connection'
 import { parsePairingCode } from '#shared/remote-runtime/pairing/pairing'
@@ -39,20 +44,25 @@ async function startSession(): Promise<LiveInvites> {
 
 async function follow(connection: RemoteRuntimeSharedControlConnection, name: string) {
   const seen: { state: LiveSessionState | null } = { state: null }
-  await connection.subscribe<{ type: string; state?: LiveSessionState }>(
-    'live.subscribe',
-    { name },
-    CALL_MS,
-    {
-      onResponse: (response) => {
-        if (response.ok && response.result.state) {
-          seen.state = response.result.state
-        }
-      },
-      onError: () => {}
-    }
-  )
+  let subscriptionId = ''
+  const updates: LivePresenceFrame[] = []
+  await connection.subscribe<LiveSubscriptionFrame>('live.subscribe', { name }, CALL_MS, {
+    onResponse: (response) => {
+      if (response.ok && response.result.type === 'state') {
+        subscriptionId = response.result.subscriptionId
+        seen.state = response.result.state
+      } else if (response.ok && response.result.type === 'presence') {
+        updates.push(response.result)
+      }
+    },
+    onError: () => {}
+  })
   return {
+    updates,
+    subscription: () => ({
+      sessionId: seen.state?.active ? seen.state.sessionId : '',
+      subscriptionId
+    }),
     guest: () =>
       seen.state?.active ? seen.state.peers.find(({ role }) => role === 'guest') : undefined,
     names: () => (seen.state?.active ? seen.state.peers.map((peer) => peer.name) : [])
@@ -92,6 +102,39 @@ afterEach(async () => {
 })
 
 describe('live session over loopback', () => {
+  it('routes cursors by subscription and never delivers delayed drafts to a replacement guest', async () => {
+    const { guestInvite } = await startSession()
+    const a = await follow(owner, 'A')
+    const guest = connect(parseLiveInvite(guestInvite)!)
+    const b = await follow(guest, 'B')
+    await vi.waitFor(() => expect(a.guest()?.connected).toBe(true))
+    const guestId = a.guest()!.peerId
+    const presence = {
+      worktreeId: 'workspace',
+      surface: { kind: 'file', path: 'src/hello.ts', editing: true },
+      caret: { line: 2, column: 4 },
+      preview: 'new text'
+    }
+    const update = { ...a.subscription(), guestId, presence, sequence: 1 }
+    expect(await guest.request('live.presence', update, CALL_MS)).toMatchObject({
+      result: { delivered: false }
+    })
+    await owner.request('live.presence', update, CALL_MS)
+    await vi.waitFor(() => expect(b.updates[0]).toMatchObject({ presence }))
+    await guest.request('live.presence', { ...update, ...b.subscription() }, CALL_MS)
+    await vi.waitFor(() => expect(a.updates[0]?.presence?.caret).toEqual(presence.caret))
+    expect(a.updates[0]!.presence?.preview).toBeUndefined()
+    const replacement = await owner.request<LiveInvites>('live.removeGuest', null, CALL_MS)
+    if (!replacement.ok) {
+      throw new Error('Could not replace the guest')
+    }
+    const next = await follow(connect(parseLiveInvite(replacement.result.guestInvite)!), 'C')
+    expect(await owner.request('live.presence', { ...update, sequence: 2 }, CALL_MS)).toMatchObject(
+      { result: { delivered: false } }
+    )
+    expect(next.updates).toEqual([])
+  })
+
   it('shows both people to each other and lets the guest work only while the owner allows it', async () => {
     const { guestInvite } = await startSession()
     const ownerView = await follow(owner, 'A')

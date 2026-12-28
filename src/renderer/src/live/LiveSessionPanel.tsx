@@ -132,7 +132,7 @@ export function LiveSessionPanel({ hosts }: { hosts: LiveHost[] }): React.JSX.El
           <p className="text-2xs text-muted-foreground">
             {t(
               'live.panel.startHelp',
-              'Invite one person over Tailscale. They see every project on the computer you pick.'
+              'For remote work, choose the SSH server on your tailnet. Your guest can see all projects on that host, the line you’re editing and your chat drafts.'
             )}
           </p>
           <ul className="space-y-1.5">

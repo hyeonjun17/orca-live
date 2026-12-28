@@ -2123,6 +2123,7 @@ export const DECLARED_RPC_CALLERS: Readonly<Record<string, RpcMethodCallers>> = 
   'linkPreview.get': { phone: 'refused', teammate: 'refused' },
   'linkPreview.image': { phone: 'paired-desktop', teammate: 'refused' },
   'live.invites': { phone: 'refused', teammate: 'refused' },
+  'live.presence': { phone: 'refused', teammate: 'refused' },
   'live.removeGuest': { phone: 'refused', teammate: 'refused' },
   'live.requestWork': { phone: 'refused', teammate: 'refused' },
   'live.setGuestAccess': { phone: 'refused', teammate: 'refused' },

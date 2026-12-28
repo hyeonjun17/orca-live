@@ -43,6 +43,8 @@ import {
 } from '@/lib/monaco-languages/plugin-syntax-editor-options'
 import { useMonacoTheme } from '@/lib/editor/appearance/use-monaco-theme'
 import { useMonacoNavigationModelContext } from './use-monaco-navigation-model-context'
+import { useLiveEditor } from '@/live/live-surface-registry'
+import { useLiveEditorReadOnly } from '@/live/live-session-store'
 import { useEditorModelRekeyCarry } from '../model-lifetime/identity/editor-model-rekey-carry'
 import { useUnownedEditorModelDisposal } from '../model-lifetime/retention/use-unowned-editor-model-disposal'
 import { useNewModelLineEnding } from '../model-lifetime/buffer-text/editor-new-model-line-ending'
@@ -96,7 +98,7 @@ export default function MonacoEditor({
   noteSource = NO_RESOURCE_EVIDENCE,
   markdownAnnotationsEnabled = false,
   conflictDecorationsEnabled = false,
-  readOnly = false,
+  readOnly: fileReadOnly = false,
   passiveMirror = false,
   liveTail = false,
   autoHeight = false
@@ -105,6 +107,9 @@ export default function MonacoEditor({
   const editorRef = useRef<editor.IStandaloneCodeEditor | null>(null)
   const editorContainerRef = useRef<HTMLDivElement | null>(null)
   const [mountedEditor, setMountedEditor] = useState<editor.IStandaloneCodeEditor | null>(null)
+  useLiveEditor(worktreeId, fileId, passiveMirror || autoHeight ? null : mountedEditor)
+  const watching = useLiveEditorReadOnly(worktreeId, noteSource.runtimeEnvironmentId)
+  const readOnly = fileReadOnly || watching
   const [autoHeightContentHeight, setAutoHeightContentHeight] = useState<number | null>(null)
   const language = usePluginSyntaxLanguage(filePath, coreLanguage)
   const languageRef = useRef(language)

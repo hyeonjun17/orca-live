@@ -1,3 +1,4 @@
+import { assertGuestSaveInside } from '../../../../live/live-guest-paths'
 import { defineMethod } from '../../core'
 import { FILE_REPLACE_WITH_UPLOAD_METHOD } from '../../../../../shared/file-write/file-bytes-write'
 import {
@@ -83,17 +84,23 @@ export const FILE_MUTATION_METHODS = [
       teammate: { class: 'scoped', hostWindow: 'none' }
     },
     params: FileWriteIfUnchanged,
-    handler: async (params, { runtime, callerScope }) =>
-      runtime.writeFileExplorerFile(
+    handler: async (params, { runtime, callerScope }) => {
+      if (callerScope?.kind === 'live-guest') {
+        await assertGuestSaveInside(runtime, callerScope.seatId, params)
+      }
+      return runtime.writeFileExplorerFile(
         params.worktree,
         params.relativePath,
         params.content,
         params.expectedSshConnectionGeneration,
         params.expectedSshTargetId,
         params.expectedExecutionHostId,
-        params.diskPrecondition,
-        callerScope?.kind === 'bot-share'
+        callerScope?.kind === 'live-guest'
+          ? { ...params.diskPrecondition, allowMissing: false }
+          : params.diskPrecondition,
+        callerScope?.kind === 'bot-share' || callerScope?.kind === 'live-guest'
       )
+    }
   }),
   defineMethod({
     name: 'files.writeBase64',

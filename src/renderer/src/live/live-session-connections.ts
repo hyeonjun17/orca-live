@@ -1,6 +1,7 @@
 import type { LiveSubscriptionFrame } from '#shared/live/live-session-contract'
 import { subscribeRuntimeRpc } from '@/runtime/rpc/subscriptions/runtime-rpc-subscribe'
 import { useAppStore } from '@/store/index'
+import { livePresenceChannel } from './live-presence'
 import { subscribeAppStoreKeys } from '@/store/use-app-store-keys'
 import {
   liveTargetOf,
@@ -17,6 +18,7 @@ type HostFollow = { stop: () => void; refollow: () => void }
 
 /** Follows one host's session until stopped, again after each lost connection. */
 function followHost(host: LiveHostKey): HostFollow {
+  const presence = livePresenceChannel(host)
   let stopped = false
   let unsubscribe: (() => void) | null = null
   let retry: ReturnType<typeof setTimeout> | undefined
@@ -24,6 +26,7 @@ function followHost(host: LiveHostKey): HostFollow {
 
   const drop = (): void => {
     attempt += 1
+    presence.clear()
     unsubscribe?.()
     unsubscribe = null
     clearTimeout(retry)
@@ -52,6 +55,9 @@ function followHost(host: LiveHostKey): HostFollow {
           }
           if (frame.type === 'state') {
             setLiveHostState(host, frame.state)
+            presence.state(frame.state, frame.subscriptionId)
+          } else if (frame.type === 'presence') {
+            presence.receive(frame)
           } else {
             lost(current)
           }

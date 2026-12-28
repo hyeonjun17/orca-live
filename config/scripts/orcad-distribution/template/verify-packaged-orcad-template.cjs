@@ -271,7 +271,11 @@ function verifyTarget(resourcesDir, templateDir, target, value, schemaVersion, s
 }
 
 /** `targets` narrows the inventory for a CI-only partial template; packaging checks them all. */
-function verifyPackagedOrcadTemplate(resourcesDir, targets = ORCAD_TEMPLATE_TARGETS) {
+function verifyPackagedOrcadTemplate(
+  resourcesDir,
+  // Set by config/orca-live-builder.config.cjs, whose app ships fewer servers.
+  targets = process.env.ORCA_PACKAGED_SERVER_TARGETS?.split(',') ?? ORCAD_TEMPLATE_TARGETS
+) {
   const templateDir = join(resourcesDir, 'orcad-template')
   const manifest = requireRecord(readManifest(templateDir), 'manifest')
   if (![TEMPLATE_SCHEMA_VERSION, 4, 5, 6].includes(manifest.schemaVersion)) {

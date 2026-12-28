@@ -25,6 +25,7 @@ import {
   ORCAD_BROWSER_PARK_LABEL
 } from '../../../shared/remote-runtime/serve-supervisor/serve-bundle-coordination'
 import { errorMessage } from '../../../shared/errors/error-message'
+import { APP_FLAVOR } from '../../../shared/live/app-flavor'
 import { ORCA_SERVE_APPIMAGE_ENV } from '../../../shared/remote-runtime/serve-supervisor/orcad-server-launch-env'
 
 export type OrcadBrowserProvider = {
@@ -105,6 +106,10 @@ export function installedElectronCandidates(
   homePath: string,
   environment: NodeJS.ProcessEnv
 ): string[] {
+  // An installed Orca is someone else's app: Orca Live's server never runs it.
+  if (!APP_FLAVOR.ownsSharedFiles) {
+    return []
+  }
   const joinPath = platform === 'win32' ? win32.join : posix.join
   if (platform === 'darwin') {
     return [

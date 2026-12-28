@@ -12,7 +12,7 @@ const VIEW_METHODS: ReadonlySet<string> = new Set([
   'agent.list',
   'markdown.readTab',
   'session.readTerminalScrollback',
-  ...names('live', 'state subscribe unsubscribe requestWork'),
+  ...names('live', 'state subscribe unsubscribe requestWork presence'),
   ...names('runtime.clientEvents', 'subscribe unsubscribe'),
   ...names('repo', 'list show baseRefDefault gitAvailable searchRefs sparsePresets'),
   ...names('worktree', 'list ps detectedList lineageList show listRetiredNames'),
@@ -41,10 +41,11 @@ const VIEW_METHODS: ReadonlySet<string> = new Set([
   ...names('nativeChat', 'readSession subscribe unsubscribe')
 ])
 
-/** Opens something new for the guest; allowed while the owner lets them work. */
+/** Work permission also allows a save checked against the project's current disk version. */
 const OPEN_METHODS: ReadonlySet<string> = new Set([
   'session.tabs.createTerminal',
-  'terminal.create'
+  'terminal.create',
+  'files.writeIfUnchanged'
 ])
 
 /** Acts on the terminal its params name, so the guest must hold that one too. */

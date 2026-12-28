@@ -137,6 +137,11 @@ describe('Orca Live beside an installed Orca', () => {
     const { SERVE_LAUNCHD_LABEL_PREFIX, macCoordinationRoot } =
       await import('#shared/remote-runtime/serve-supervisor/serve-bundle-coordination')
     const { DEFAULT_WS_PORT } = await import('../runtime/rpc/server/runtime-rpc-pairing-types')
+    const { getDefaultWorkspaceDir } = await import('#shared/orca-profiles/constants')
+    const { defaultProjectsDirectory } =
+      await import('../runtime/repositories/default-create-project-parent')
+    expect(getDefaultWorkspaceDir(home)).toBe(`${home}/orca-live/workspaces`)
+    expect(defaultProjectsDirectory(home)).toBe(join(home, 'orca-live', 'projects'))
     const own = join(home, '.orca-live')
     expect(resolveUserDataPath()).toBe(own)
     expect(orcaUserDir()).toBe(own)
@@ -147,4 +152,13 @@ describe('Orca Live beside an installed Orca', () => {
     // Upstream's port and the 31 it falls back to.
     expect(DEFAULT_WS_PORT < 6768 || DEFAULT_WS_PORT > 6800).toBe(true)
   })
+})
+
+it('never runs an installed Orca as the server’s browser', async () => {
+  const { installedElectronCandidates } =
+    await import('../orcad/browser-providers/orcad-browser-provider')
+  const env = { LOCALAPPDATA: 'C:\\Users\\u\\AppData\\Local', ProgramFiles: 'C:\\Program Files' }
+  for (const platform of ['darwin', 'linux', 'win32'] as const) {
+    expect(installedElectronCandidates(platform, home, env), platform).toEqual([])
+  }
 })

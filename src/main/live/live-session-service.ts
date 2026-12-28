@@ -4,6 +4,8 @@ import {
   type LiveGuestAccess,
   type LiveInvites,
   type LivePeer,
+  type LivePresence,
+  type LivePresenceFrame,
   type LiveRole,
   type LiveSessionState
 } from '#shared/live/live-session-contract'
@@ -40,7 +42,16 @@ type Session = {
   guestAsks: boolean
 }
 
-type Follower = { peerId: string; role: LiveRole; name: string; notify: () => void }
+type Follower = {
+  peerId: string
+  role: LiveRole
+  name: string
+  subscriptionId: string
+  sequence: number
+  nextFrame: number
+  notify: () => void
+  send: (frame: LivePresenceFrame) => void
+}
 
 /** One live session at a time: who may join, what the guest may do, and who is here now. */
 export class LiveSessionService {
@@ -82,6 +93,7 @@ export class LiveSessionService {
       }
       // Credentials end before the listener does, so nothing signs in while it closes.
       this.session = null
+      this.seatNames.clear()
       this.host.closeEndedSockets()
       this.changed()
       await this.host.stopListening()
@@ -99,6 +111,7 @@ export class LiveSessionService {
   /** Ends the guest's seat and every copy of its invite; a new invite must be sent to rejoin. */
   removeGuest(): LiveInvites {
     const session = this.required()
+    this.seatNames.delete(session.guest.seatId)
     session.guest = mintLiveCredential('guest', session.id)
     session.guestAccess = 'view'
     session.guestAsks = false
@@ -155,16 +168,67 @@ export class LiveSessionService {
     this.changed()
   }
 
+  /** A cursor dies with its subscription. Never record text or replay it to a later guest. */
+  publish(
+    peerId: string,
+    update: {
+      sessionId: string
+      guestId: string
+      subscriptionId: string
+      sequence: number
+      presence: LivePresence | null
+    }
+  ): boolean {
+    const session = this.session
+    if (!session || session.id !== update.sessionId || session.guest.seatId !== update.guestId) {
+      return false
+    }
+    const from = [...this.followers].find(
+      (f) => f.peerId === peerId && f.subscriptionId === update.subscriptionId
+    )
+    if (
+      !from ||
+      from.sequence >= update.sequence ||
+      (from.role === 'guest' && peerId !== session.guest.seatId)
+    ) {
+      return false
+    }
+    from.sequence = update.sequence
+    const now = performance.now()
+    if (update.presence && now < from.nextFrame) {
+      return false
+    }
+    from.nextFrame = now + 30
+    let presence = update.presence
+    if (presence && from.role === 'guest' && session.guestAccess !== 'work') {
+      presence = { ...presence, preview: undefined }
+    }
+    for (const peer of this.followers) {
+      if (
+        peer.peerId !== peerId &&
+        (peer.role === 'owner' || peer.peerId === session.guest.seatId)
+      ) {
+        peer.send({ type: 'presence', peerId, sessionId: session.id, presence })
+      }
+    }
+    return true
+  }
+
   /** A client showing this session. Its declared name is a label only, never authority. */
   follow(
-    peer: { peerId: string; role: LiveRole; name: string | undefined },
-    emit: (state: LiveSessionState) => void
+    peer: { peerId: string; role: LiveRole; name: string | undefined; subscriptionId: string },
+    emit: (state: LiveSessionState) => void,
+    send: (frame: LivePresenceFrame) => void
   ): () => void {
     const name = peer.name?.trim().slice(0, LIVE_NAME_MAX_CHARACTERS) || ''
     if (name) {
       this.seatNames.set(peer.peerId, name)
     }
-    const follower = {
+    const follower: Follower = {
+      subscriptionId: peer.subscriptionId,
+      sequence: 0,
+      nextFrame: 0,
+      send,
       peerId: peer.peerId,
       role: peer.role,
       name,
@@ -174,6 +238,17 @@ export class LiveSessionService {
     this.changed()
     return () => {
       if (this.followers.delete(follower)) {
+        const session = this.session
+        if (session && ![...this.followers].some((f) => f.peerId === peer.peerId)) {
+          for (const remaining of this.followers) {
+            remaining.send({
+              type: 'presence',
+              sessionId: session.id,
+              peerId: peer.peerId,
+              presence: null
+            })
+          }
+        }
         this.changed()
       }
     }

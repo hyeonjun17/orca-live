@@ -1,4 +1,6 @@
 import { create } from 'zustand'
+import { useWorkspaceRuntimeEnvironmentId } from '@/lib/workspace/ownership/workspace-runtime-environment'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import type { LiveSessionState } from '#shared/live/live-session-contract'
 import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/runtime-client-target'
 
@@ -32,6 +34,24 @@ export function setLiveHostState(host: LiveHostKey, state: LiveSessionState | nu
 }
 
 const NAME_KEY = 'orca-live.display-name'
+
+export function useLiveEditorReadOnly(worktreeId?: string, fileHost?: string | null): boolean {
+  const workspaceHost = useWorkspaceRuntimeEnvironmentId(fileHost === undefined ? worktreeId : null)
+  const host = fileHost === undefined ? workspaceHost : fileHost
+  const joined = useAppStoreKey('runtimeEnvironments', (rows) =>
+    Boolean(host && rows.some((row) => row.id === host && row.source === 'live-session'))
+  )
+  return useLiveSessionStore(({ states }) => {
+    if (!host || !joined) {
+      return false
+    }
+    const session = states[host]
+    return (
+      !session?.active ||
+      !session.peers.some((p) => p.peerId === session.you && p.access === 'work')
+    )
+  })
+}
 
 export function readLiveName(): string {
   try {
