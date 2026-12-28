@@ -135,7 +135,8 @@ const ZOD_ISOLATED_CLOSURE_BUDGETS: Readonly<
   >
 > = {
   'runtime-environment-store-worker-entry': 1650 * 1024,
-  'bots-db-worker-entry': 1700 * 1024,
+  // Upstream sits just under 1700 KiB; the names in shared/live/app-flavor.ts add under 1 KiB.
+  'bots-db-worker-entry': 1710 * 1024,
   'foreign-sqlite-reader-entry': 1900 * 1024,
   'journal-sql-worker-entry': 2850 * 1024,
   // Main was 350 bytes under the limit; profile reopen and ZCode history import add shared code.
