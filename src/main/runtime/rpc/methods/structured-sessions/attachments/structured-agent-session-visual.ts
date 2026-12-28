@@ -122,6 +122,7 @@ export const STRUCTURED_AGENT_SESSION_VISUAL_METHODS = [
         ctx.clientKind && ctx.requestId ? remoteRpcContentBudget(ctx.requestId) : undefined
       const scratchOnly =
         params.sharedCopy === true ||
+        ctx.callerScope?.kind === 'live-guest' ||
         (ctx.callerScope?.kind === 'bot-share' && !ctx.callerScope.workspaceTier)
       const windowBytes =
         budget === undefined ? undefined : Math.floor((budget - IMAGE_REPLY_FIELDS_BYTES) / 4) * 3

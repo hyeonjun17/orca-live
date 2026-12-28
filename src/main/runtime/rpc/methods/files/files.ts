@@ -41,7 +41,10 @@ type FileOpenParams = z.infer<typeof FileOpen>
 type FileReadParams = z.infer<typeof FileRead>
 
 function projectFolderLinkOptions(context: RpcContext): { allowProjectFolderLinks: boolean } {
-  return { allowProjectFolderLinks: folderConfinedTeammateOf(context) === null }
+  return {
+    allowProjectFolderLinks:
+      folderConfinedTeammateOf(context) === null && context.callerScope?.kind !== 'live-guest'
+  }
 }
 
 export const FILE_METHODS = [
@@ -321,9 +324,9 @@ export const FILE_METHODS = [
       teammate: { class: 'scoped', hostWindow: 'none' }
     },
     params: FilePathsExist,
-    handler: async (params, { runtime }) =>
+    handler: async (params, { runtime, callerScope }) =>
       runtime.pathsExistRuntimeFiles(params.worktree, params.relativePaths, {
-        allowProjectFolderLinks: true
+        allowProjectFolderLinks: callerScope?.kind !== 'live-guest'
       })
   }),
   defineMethod({

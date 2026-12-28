@@ -17,6 +17,7 @@ import {
   pushCompanionMember
 } from '../../../../workspaces/task-folder/project-worktree-companion-actions'
 import { defineMethod } from '../../../core'
+import { assertGuestDiffInside } from '../../../../../live/live-guest-paths'
 
 /** The Task Folder this host runs itself; members of an SSH workspace it relays are not on this disk. */
 async function resolveLocalTaskFolderWorktreeId(
@@ -109,8 +110,9 @@ export const GIT_TASK_FOLDER_METHODS = [
     share: 'not-shared',
     callers: { phone: 'execution-host', teammate: { class: 'scoped', hostWindow: 'none' } },
     params: GitTaskFolderMemberDiff,
-    handler: async (params, { runtime }) =>
-      getCompanionFileDiff({
+    handler: async (params, { runtime, callerScope }) => {
+      await assertGuestDiffInside({ runtime, callerScope }, params, params.memberRootPath)
+      return getCompanionFileDiff({
         store: runtime.requireStore(),
         worktreeId: await resolveLocalTaskFolderWorktreeId(runtime, params.worktree),
         memberRootPath: params.memberRootPath,
@@ -119,5 +121,6 @@ export const GIT_TASK_FOLDER_METHODS = [
         ...(params.untracked === undefined ? {} : { untracked: params.untracked }),
         wakeWslDistro: params.wakeWslDistro
       })
+    }
   })
 ]

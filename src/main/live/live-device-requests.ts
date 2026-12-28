@@ -15,6 +15,12 @@ const scopeOf = (seat: LiveSeat): RpcCallerScope =>
     ? { kind: 'runtime-paired', grants: [] }
     : { kind: 'live-guest', seatId: seat.seatId }
 
+/** A link in a project can lead anywhere on the workstation, so a guest's listings never follow one. */
+const withoutLinks = (request: RpcRequest): RpcRequest =>
+  request.method.startsWith('files.') && typeof request.params === 'object' && request.params
+    ? { ...request, params: { ...request.params, followSymlinks: false } }
+    : request
+
 /** Calls over a live seat's socket. They are checked against the session, never the device registry. */
 export class LiveDeviceRequests {
   constructor(
@@ -48,12 +54,15 @@ export class LiveDeviceRequests {
     if (admitted.request.executionHost !== undefined) {
       return refuse('forbidden', 'A live session reaches only its own host')
     }
-    await this.host.deviceRequests.dispatch(admitted.request, reply, sendBinary, ws, socket, {
+    const callerScope = scopeOf(seat)
+    const sent =
+      callerScope.kind === 'live-guest' ? withoutLinks(admitted.request) : admitted.request
+    await this.host.deviceRequests.dispatch(sent, reply, sendBinary, ws, socket, {
       deviceId: seat.seatId,
       parentDeviceId: undefined,
       scope: 'runtime',
       principal: socket.device,
-      callerScope: scopeOf(seat),
+      callerScope,
       stager: admitted.stager
     })
   }

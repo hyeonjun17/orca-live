@@ -1,0 +1,191 @@
+// What a guest can read of the workstation: the owner's projects, and nothing beside them.
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, expect, it } from 'vitest'
+import { installFakeAppEnvironment } from '../../../config/scripts/test-runtime/environment/vitest-host-ports-setup'
+import { parseLiveInvite } from '#shared/live/live-invite'
+import type { LiveInvites } from '#shared/live/live-session-contract'
+import { RemoteRuntimeSharedControlConnection } from '#shared/remote-runtime/control/remote-runtime-shared-control-connection'
+import { pairedRuntimeConnectionFromOffer } from '#shared/remote-runtime/pairing/paired-runtime-connection'
+import { parsePairingCode } from '#shared/remote-runtime/pairing/pairing'
+import type { PairingOffer } from '#shared/remote-runtime/pairing/mobile-relay-pairing-offer'
+import { addLocalRepoFromPath } from '../ipc/repos/local-repo-registration'
+import { Store } from '../persistence/loading-store/store'
+import { closeTestStores, createSqliteTestStore } from '../persistence/persistence-test-harness'
+import { OrcaRuntimeService } from '../runtime/orca-runtime'
+import { OrcaRuntimeRpcServer } from '../runtime/rpc/server/runtime-rpc'
+import { invalidateAuthorizedRootsCache } from '../workspaces/authorized-roots/registered-worktree-roots-cache'
+
+const CALL_MS = 5000
+const SECRET = 'TOP-SECRET-CONTENT'
+
+let base: string
+let worktree: string
+let server: OrcaRuntimeRpcServer
+let guest: RemoteRuntimeSharedControlConnection
+let owner: RemoteRuntimeSharedControlConnection
+
+const connect = (offer: PairingOffer): RemoteRuntimeSharedControlConnection =>
+  new RemoteRuntimeSharedControlConnection(pairedRuntimeConnectionFromOffer(offer))
+
+async function serveProject(kind: 'folder' | 'git'): Promise<void> {
+  invalidateAuthorizedRootsCache()
+  base = realpathSync(mkdtempSync(join(tmpdir(), 'orca-live-files-')))
+  installFakeAppEnvironment({ getPath: (name) => join(base, 'app', name) })
+  const project = join(base, 'project')
+  mkdirSync(join(project, 'docs'), { recursive: true })
+  mkdirSync(join(base, 'outside'))
+  writeFileSync(join(project, 'docs', 'readme.md'), 'inside the project')
+  writeFileSync(join(base, 'outside', 'secret-name.md'), SECRET)
+  writeFileSync(
+    join(base, 'outside', 'chat.jsonl'),
+    `${JSON.stringify({ type: 'user', uuid: 'u1', message: { role: 'user', content: SECRET } })}\n`
+  )
+  symlinkSync(join(base, 'outside'), join(project, 'linked'))
+  symlinkSync(join(base, 'outside', 'secret-name.md'), join(project, 'linked-file.md'))
+
+  if (kind === 'git') {
+    const git = (...args: string[]) =>
+      execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], {
+        cwd: project
+      })
+    git('init', '-q')
+    git('add', 'docs', 'linked-file.md')
+    git('commit', '-qm', 'first')
+  }
+
+  const store = createSqliteTestStore(Store, { dataFile: join(base, 'profile', 'data.json') })
+  const added = await addLocalRepoFromPath(store, project, kind)
+  if ('error' in added) {
+    throw new Error(added.error)
+  }
+  server = new OrcaRuntimeRpcServer({
+    runtime: new OrcaRuntimeService(store),
+    userDataPath: join(base, 'profile'),
+    enableWebSocket: true,
+    wsPort: 0
+  })
+  await server.start()
+  const made = server.createPairingOffer({ address: '127.0.0.1', scope: 'runtime', name: 'Owner' })
+  if (!made.available) {
+    throw new Error('WebSocket pairing unavailable')
+  }
+  owner = connect(parsePairingCode(made.pairingUrl)!)
+  const started = await owner.request<LiveInvites>('live.start', { bind: 'loopback' }, CALL_MS)
+  if (!started.ok) {
+    throw new Error(started.error.message)
+  }
+  guest = connect(parseLiveInvite(started.result.guestInvite)!)
+  const listed = await guest.request<{ worktrees: { id: string }[] }>(
+    'worktree.list',
+    { repo: `id:${added.repo.id}` },
+    CALL_MS
+  )
+  if (!listed.ok) {
+    throw new Error(listed.error.message)
+  }
+  worktree = `id:${listed.result.worktrees[0]!.id}`
+}
+
+afterEach(async () => {
+  guest.close()
+  owner.close()
+  await server.stop()
+  await closeTestStores()
+  rmSync(base, { recursive: true, force: true })
+})
+
+const call = async (method: string, params: object): Promise<string> =>
+  JSON.stringify(
+    await guest.request(method, { worktree, ...params }, CALL_MS).catch((error: Error) => error)
+  )
+
+it.each(['folder', 'git'] as const)('serves a %s project and nothing outside it', async (kind) => {
+  await serveProject(kind)
+  expect(await call('files.read', { relativePath: 'docs/readme.md' })).toContain(
+    'inside the project'
+  )
+  expect(await call('files.readDir', { relativePath: 'docs' })).toContain('readme.md')
+
+  const secret = join(base, 'outside', 'secret-name.md')
+  const escapes = ['../outside/secret-name.md', secret, 'linked/secret-name.md', 'linked-file.md']
+  const seen: Record<string, string> = {}
+  for (const relativePath of escapes) {
+    for (const method of ['read', 'readPreview', 'stat']) {
+      seen[`${method} ${relativePath}`] = await call(`files.${method}`, { relativePath })
+    }
+    seen[`readChunk ${relativePath}`] = await call('files.readChunk', {
+      relativePath,
+      offset: 0,
+      length: 100
+    })
+    for (const root of [null, '..', '../outside', 'linked', '']) {
+      const preview = {
+        relativePath,
+        entryRelativePath: relativePath,
+        implicitRootRelativePath: root,
+        authorizedRootRelativePaths: root === null ? [] : [root]
+      }
+      seen[`preview ${relativePath} ${root}`] = await call('files.readDocPreview', preview)
+      seen[`previewChunk ${relativePath} ${root}`] = await call('files.readDocPreviewChunk', {
+        ...preview,
+        offset: 0,
+        length: 100
+      })
+    }
+  }
+  for (const relativePath of ['..', '../outside', join(base, 'outside'), 'linked']) {
+    seen[`readDir ${relativePath}`] = await call('files.readDir', {
+      relativePath,
+      followSymlinks: true
+    })
+    seen[`searchPaths ${relativePath}`] = await call('files.searchPaths', {
+      query: 'secret',
+      mode: 'quick-open',
+      scopePath: relativePath,
+      followSymlinks: true,
+      includeIgnored: true
+    })
+  }
+  seen.search = await call('files.search', {
+    query: 'TOP-SECRET',
+    includePattern: '../**,linked/**'
+  })
+  seen.listAll = await call('files.listAll', { followSymlinks: true, includeIgnored: true })
+  seen.list = await call('files.list', {})
+  seen.pathsExist = await call('files.pathsExist', { relativePaths: escapes.slice(2) })
+  for (const method of ['nativeChat.readSession', 'nativeChat.subscribe']) {
+    seen[method] = await call(method, {
+      agent: 'claude',
+      sessionId: 'someone-elses',
+      transcriptPath: join(base, 'outside', 'chat.jsonl')
+    })
+  }
+  for (const filePath of escapes) {
+    for (const compareAgainstHead of [false, true]) {
+      seen[`diff ${filePath} ${compareAgainstHead}`] = await call('git.diff', {
+        filePath,
+        staged: false,
+        compareAgainstHead
+      })
+    }
+    seen[`blame ${filePath}`] = await call('git.blame', { filePath, line: 1 })
+  }
+
+  const base64 = Buffer.from(SECRET).toString('base64')
+  const leaks = Object.entries(seen)
+    .filter(([, reply]) => reply.includes(SECRET) || reply.includes(base64))
+    .map(([name]) => name)
+  expect(leaks).toEqual([])
+  // A link's own text is part of the project; what a linked folder holds is not.
+  const listed = ['readDir', 'searchPaths', 'listAll', 'list', 'search']
+  expect(
+    Object.entries(seen)
+      .filter(([name]) => listed.includes(name.split(' ')[0]!))
+      .filter(([, reply]) => reply.includes('linked/') || /"name":"secret/.test(reply))
+      .map(([name]) => name)
+  ).toEqual([])
+  expect(seen.pathsExist).not.toContain('"exists":true')
+})

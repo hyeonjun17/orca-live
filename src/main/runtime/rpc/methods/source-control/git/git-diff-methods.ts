@@ -10,6 +10,7 @@ import {
   GitBlame,
   GitDiff
 } from '../../../../../../shared/rpc-contract/source-control/git-params'
+import { assertGuestDiffInside } from '../../../../../live/live-guest-paths'
 
 // Only WebSocket callers set clientKind; local/in-process diffs retain uncapped fidelity.
 function remoteDiffContentBudget(
@@ -26,7 +27,8 @@ export const GIT_DIFF_METHODS = [
     share: 'not-shared',
     callers: { phone: 'execution-host', teammate: { class: 'scoped', hostWindow: 'none' } },
     params: GitDiff,
-    handler: async (params, { runtime, clientKind, requestId }) => {
+    handler: async (params, { runtime, clientKind, requestId, callerScope }) => {
+      await assertGuestDiffInside({ runtime, callerScope }, params)
       const diff = await runtime.getRuntimeGitDiff(
         params.worktree,
         params.filePath,

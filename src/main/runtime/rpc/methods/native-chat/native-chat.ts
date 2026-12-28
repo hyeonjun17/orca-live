@@ -31,6 +31,7 @@ import {
   NativeChatUnsubscribe
 } from '../../../../../shared/rpc-contract/native-chat/native-chat-params'
 import { HOST_COPY } from '../../../../../shared/host-copy/host-copy'
+import { assertGuestTranscript } from '../../../../live/live-guest-paths'
 
 // Default to a small transcript tail for fast paired-client paint; clients page older history, while local IPC stays virtualized.
 const MOBILE_NATIVE_CHAT_DEFAULT_WINDOW = 40
@@ -86,7 +87,8 @@ export const NATIVE_CHAT_METHODS = [
     share: 'not-shared',
     callers: { phone: 'execution-host', teammate: { class: 'scoped', hostWindow: 'none' } },
     params: NativeChatSession,
-    handler: async (params, { runtime, clientKind, signal }) => {
+    handler: async (params, { runtime, clientKind, signal, callerScope }) => {
+      assertGuestTranscript({ runtime, callerScope }, params)
       const limit = params.limit ?? MOBILE_NATIVE_CHAT_DEFAULT_WINDOW
       const agent = resolveNativeChatTranscriptAgent(params.agent)
       const result = await readNativeChatTranscriptTail(
@@ -128,9 +130,10 @@ export const NATIVE_CHAT_METHODS = [
     params: NativeChatSession,
     handler: async (
       params,
-      { runtime, connectionId, clientKind, pairedDeviceId, signal },
+      { runtime, connectionId, clientKind, pairedDeviceId, signal, callerScope },
       emitAny
     ) => {
+      assertGuestTranscript({ runtime, callerScope }, params)
       const emit = (frame: NativeChatTranscriptFrame): void => emitAny(frame)
       if (signal?.aborted) {
         return
