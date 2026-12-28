@@ -17,7 +17,7 @@ import {
   pushCompanionMember
 } from '../../../../workspaces/task-folder/project-worktree-companion-actions'
 import { defineMethod } from '../../../core'
-import { assertGuestDiffInside } from '../../../../../live/live-guest-paths'
+import { assertGuestDiffInside } from '../../../../live/live-guest-paths'
 
 /** The Task Folder this host runs itself; members of an SSH workspace it relays are not on this disk. */
 async function resolveLocalTaskFolderWorktreeId(

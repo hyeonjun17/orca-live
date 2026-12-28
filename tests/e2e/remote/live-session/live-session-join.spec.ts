@@ -86,21 +86,34 @@ const useEnglish = (page: Page): Promise<unknown> =>
 
 const statusButton = (page: Page) => page.locator('[data-live-session-status]')
 
+/** Open only a loopback listener, even on a host connected to a real tailnet. */
+function startLocalSession(page: Page, environmentId?: string): Promise<string> {
+  return page.evaluate(async (selector) => {
+    const request = { method: 'live.start', params: { bind: 'loopback' } }
+    const response = selector
+      ? await window.api.runtimeEnvironments.call({ selector, ...request })
+      : await window.api.runtime.call(request)
+    if (!response.ok) {
+      throw new Error(response.error.message)
+    }
+    const { result } = response
+    if (
+      !result ||
+      typeof result !== 'object' ||
+      !('guestInvite' in result) ||
+      typeof result.guestInvite !== 'string'
+    ) {
+      throw new Error('Live session did not return a guest invite')
+    }
+    return result.guestInvite
+  }, environmentId)
+}
+
 test('a guest joins from an invite link and works only once the owner allows it', async ({
   orcaPage
 }, testInfo) => {
   await useEnglish(orcaPage)
-  // Loopback, so the test opens nothing on a real tailnet.
-  const guestInvite = await orcaPage.evaluate(async () => {
-    const started = await window.api.runtime.call({
-      method: 'live.start',
-      params: { bind: 'loopback' }
-    })
-    if (!started.ok) {
-      throw new Error(started.error.message)
-    }
-    return (started.result as { guestInvite: string }).guestInvite
-  })
+  const guestInvite = await startLocalSession(orcaPage)
   const guest = await launchGuestApp(testInfo)
   const shot = (page: Page, name: string) =>
     page.screenshot({ path: testInfo.outputPath(`${name}.png`), animations: 'disabled' })
@@ -266,17 +279,7 @@ test('a paired desktop invites another desktop to work on a separate server', as
     }
     await openWorkspace(a)
     await expect.poll(() => getTerminalContent(a), { timeout: 15_000 }).toMatch(/\S/)
-    const link = await a.evaluate(async (selector) => {
-      const response = await window.api.runtimeEnvironments.call({
-        selector,
-        method: 'live.start',
-        params: { bind: 'loopback' }
-      })
-      if (!response.ok) {
-        throw new Error(response.error.message)
-      }
-      return (response.result as { guestInvite: string }).guestInvite
-    }, owner.environmentId)
+    const link = await startLocalSession(a, owner.environmentId)
     guest = await launchGuestApp(testInfo)
     const b = guest.page
     await useEnglish(b)

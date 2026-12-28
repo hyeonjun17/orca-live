@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { setImmediate } from 'node:timers/promises'
+import { describe, expect, it } from 'vitest'
 import {
   TerminalStreamOpcode,
   encodeTerminalStreamJson,
@@ -13,11 +14,11 @@ import { registerTerminalSubscribeBinaryControlFrames } from '../runtime/rpc/met
 import type { TerminalMultiplexStream } from '../runtime/rpc/methods/terminal/terminal-stream-types'
 import type { TerminalSubscriptionArgs } from '../runtime/rpc/methods/terminal/terminal-subscribe-types'
 import { noteCallerOpenedTerminal } from '../runtime/rpc/server/pairing/paired-terminal-creators'
-import { liveGuestTerminalView, refuseLiveGuestCall } from './live-guest-scope'
-import { assertMayCloseTab } from './live-guest-tabs'
+import { liveGuestTerminalView, refuseLiveGuestCall } from '../runtime/live/live-guest-scope'
+import { assertMayCloseTab } from '../runtime/live/live-guest-tabs'
 import { registerLiveSessionService } from './live-service-registry'
 import { LiveSessionService } from './live-session-service'
-import { parseLiveInvite } from '#shared/live/live-invite'
+import { parseLiveInvite } from '#shared/remote-runtime/pairing/live-invite'
 
 const OWNERS = 'terminal-owner'
 const GUESTS = 'terminal-guest'
@@ -122,10 +123,9 @@ function subscribed({ runtime }: Live, callerScope: RpcCallerScope | undefined, 
     receive!({ opcode, streamId: 1, seq: 0, payload })
 }
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 5))
+// Both handlers queue delivery on promise chains. Let those microtasks drain before checking refusals.
+const settle = () => setImmediate()
 const SIZE = encodeTerminalStreamJson({ cols: 40, rows: 10 })
-
-afterEach(() => vi.useRealTimers())
 
 describe.each([
   ['multiplexed', multiplexed],
@@ -135,7 +135,7 @@ describe.each([
     const live = await liveRuntime()
     live.service.setGuestAccess('work')
     const send = open(live, live.scope, OWNERS)
-    send(TerminalStreamOpcode.Input, encodeTerminalStreamText('rm -rf /\r'))
+    send(TerminalStreamOpcode.Input, encodeTerminalStreamText('echo blocked\r'))
     send(TerminalStreamOpcode.Resize, SIZE)
     send(TerminalStreamOpcode.ClaimViewport, SIZE)
     await settle()

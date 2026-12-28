@@ -31,7 +31,7 @@ import {
   NativeChatUnsubscribe
 } from '../../../../../shared/rpc-contract/native-chat/native-chat-params'
 import { HOST_COPY } from '../../../../../shared/host-copy/host-copy'
-import { assertGuestTranscript } from '../../../../live/live-guest-paths'
+import { assertGuestTranscript } from '../../../live/live-guest-paths'
 
 // Default to a small transcript tail for fast paired-client paint; clients page older history, while local IPC stays virtualized.
 const MOBILE_NATIVE_CHAT_DEFAULT_WINDOW = 40

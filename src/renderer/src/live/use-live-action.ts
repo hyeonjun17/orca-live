@@ -5,6 +5,7 @@ import { liveErrorText } from './live-session-actions'
 export function useLiveAction(): {
   busy: boolean
   error: string | null
+  clearError: () => void
   run: (action: () => Promise<unknown>) => void
 } {
   const [busy, setBusy] = useState(false)
@@ -31,5 +32,5 @@ export function useLiveAction(): {
         }
       })
   }
-  return { busy, error, run }
+  return { busy, error, run, clearError: () => setError(null) }
 }

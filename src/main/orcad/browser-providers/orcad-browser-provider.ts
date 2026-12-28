@@ -25,7 +25,7 @@ import {
   ORCAD_BROWSER_PARK_LABEL
 } from '../../../shared/remote-runtime/serve-supervisor/serve-bundle-coordination'
 import { errorMessage } from '../../../shared/errors/error-message'
-import { APP_FLAVOR } from '../../../shared/live/app-flavor'
+import { APP_FLAVOR } from '#shared/live/app-flavor'
 import { ORCA_SERVE_APPIMAGE_ENV } from '../../../shared/remote-runtime/serve-supervisor/orcad-server-launch-env'
 
 export type OrcadBrowserProvider = {

@@ -7,7 +7,7 @@ import { botSharePrincipalOf, toAuthenticatedDevice } from '../server/pairing/de
 import type { E2EEAuthenticatedDevice } from '../server/mobile-e2ee-authenticated-device'
 import type { DeviceKeyResolution } from './e2ee/mobile-e2ee-auth-validation'
 import type { LaneCarrier, MobileSocketTransportMetadata } from './mobile-socket-transport'
-import type { LiveSeats } from '../../../live/live-socket-device'
+import type { LiveSeats } from '../../live/live-socket-device'
 
 export type SocketDeviceStores = {
   registry: DeviceRegistry

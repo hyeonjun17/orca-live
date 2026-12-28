@@ -1,8 +1,8 @@
-import type { ClientAdmission } from '../runtime/rpc/server/client-admission'
-import type { ClientSockets } from '../runtime/rpc/server/client-sockets'
-import type { HostPairingIdentity } from '../runtime/rpc/server/pairing/host-pairing-identity'
-import { formatWsEndpoint } from '../runtime/rpc/server/runtime-rpc-pairing-types'
-import { WebSocketTransport } from '../runtime/rpc/transports/websocket/ws-transport'
+import type { ClientAdmission } from '../rpc/server/client-admission'
+import type { ClientSockets } from '../rpc/server/client-sockets'
+import type { HostPairingIdentity } from '../rpc/server/pairing/host-pairing-identity'
+import { formatWsEndpoint } from '../rpc/server/runtime-rpc-pairing-types'
+import { WebSocketTransport } from '../rpc/transports/websocket/ws-transport'
 import { LIVE_SOURCE_GUARD } from './live-source-guard'
 
 export const LIVE_PORT = 6868

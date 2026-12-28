@@ -30,8 +30,8 @@ import { WebSocketDispatchAborts } from './web-socket-dispatch-aborts'
 import { WebSocketListener } from './websocket-listener'
 import { WebSocketRequests } from './websocket-requests'
 import { createPairingParts } from './pairing/pairing-parts'
-import { createLiveSessionService } from '../../../live/create-live-session-service'
-import { LiveDeviceRequests } from '../../../live/live-device-requests'
+import { createLiveSessionService } from '../../live/create-live-session-service'
+import { LiveDeviceRequests } from '../../live/live-device-requests'
 
 export type RuntimeRpcParts = ReturnType<typeof createRuntimeRpcParts>
 

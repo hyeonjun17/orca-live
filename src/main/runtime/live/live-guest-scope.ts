@@ -1,8 +1,8 @@
 // The guest's caller scope and every decision read from it. Handlers ask here, never re-check a role.
-import type { RpcCallerScope } from '../runtime/rpc/callers/rpc-caller-scope'
-import { pairedCreatorOfTerminal } from '../runtime/rpc/server/pairing/paired-terminal-creators'
+import type { RpcCallerScope } from '../rpc/callers/rpc-caller-scope'
+import { pairedCreatorOfTerminal } from '../rpc/server/pairing/paired-terminal-creators'
 import { liveGuestMethodClass } from './live-guest-methods'
-import { liveSessionServiceOf } from './live-service-registry'
+import { liveSessionServiceOf } from '../../live/live-service-registry'
 
 export type LiveGuestCallerScope = { kind: 'live-guest'; seatId: string }
 

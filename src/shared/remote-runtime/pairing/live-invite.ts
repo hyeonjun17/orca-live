@@ -1,6 +1,6 @@
-import { encodePairingOffer, parsePairingCode } from '../remote-runtime/pairing/pairing'
-import type { PairingOffer } from '../remote-runtime/pairing/mobile-relay-pairing-offer'
-import { PAIRING_INPUT_MAX_CHARACTERS } from '../remote-runtime/pairing/mobile-pairing-protocol-limits'
+import { encodePairingOffer, parsePairingCode } from './pairing'
+import type { PairingOffer } from './mobile-relay-pairing-offer'
+import { PAIRING_INPUT_MAX_CHARACTERS } from './mobile-pairing-protocol-limits'
 
 export const LIVE_INVITE_SCHEME = 'orca-live'
 const LIVE_INVITE_HOST = 'join'

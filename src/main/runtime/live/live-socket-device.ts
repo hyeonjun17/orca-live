@@ -1,5 +1,5 @@
-import type { E2EEAuthenticatedDevice } from '../runtime/rpc/server/mobile-e2ee-authenticated-device'
-import type { LiveSessionService } from './live-session-service'
+import type { E2EEAuthenticatedDevice } from '../rpc/server/mobile-e2ee-authenticated-device'
+import type { LiveSessionService } from '../../live/live-session-service'
 
 export type LiveSeats = Pick<LiveSessionService, 'signIn' | 'isSeated'>
 

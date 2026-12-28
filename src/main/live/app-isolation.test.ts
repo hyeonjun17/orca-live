@@ -113,7 +113,8 @@ describe('Orca Live beside an installed Orca', () => {
   })
 
   it('sweeps only its own fish history', async () => {
-    const old = new Date(Date.now() - 60 * 60_000)
+    const now = Date.UTC(2026, 0, 1)
+    const old = new Date(now - 60 * 60_000)
     const names = ['orca_abc123_history', 'orcalive_abc123_history', 'fish_history']
     for (const name of names) {
       seed(`.local/share/fish/${name}`, 'cmd')
@@ -121,7 +122,7 @@ describe('Orca Live beside an installed Orca', () => {
     }
     const fish = await import('../pty/history/fish-history-session')
     const dir = join(home, '.local/share/fish')
-    expect(await fish.sweepOrphanedFishHistoryFiles(new Set(['ffff']), [dir], 1000)).toBe(1)
+    expect(await fish.sweepOrphanedFishHistoryFiles(new Set(['ffff']), [dir], 1000, now)).toBe(1)
     expect(names.map((name) => existsSync(join(dir, name)))).toEqual([true, false, true])
     expect(fish.isSafeFishHistorySession('orca_abc123')).toBe(false)
     const env: Record<string, string | undefined> = { fish_history: 'orca_abc123' }

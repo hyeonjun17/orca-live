@@ -7,7 +7,7 @@ import {
 import { isTerminalInputLockedForClient, sendTerminalStreamInput } from './terminal-input-delivery'
 import type { TerminalSubscriptionArgs } from './terminal-subscribe-types'
 import { chainPassiveDesktopResize, updateViewportForClient } from './terminal-viewport-update'
-import { mayDriveTerminal } from '../../../../live/live-guest-scope'
+import { mayDriveTerminal } from '../../../live/live-guest-scope'
 
 type TerminalSubscribeBinaryControlState = {
   isClosed: () => boolean

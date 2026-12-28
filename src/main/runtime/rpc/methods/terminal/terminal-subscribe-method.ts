@@ -12,7 +12,7 @@ import type { TerminalSubscriptionArgs } from './terminal-subscribe-types'
 import { registerTerminalSubscription } from './terminal-subscription-registration'
 import { recordMobileViewOpened } from '../../../../telemetry/mobile-client-telemetry'
 import { desktopBrowserBridgeRequesterPeerKey } from '../../../desktop-browser-bridge/desktop-browser-bridge-requester'
-import { liveGuestTerminalView } from '../../../../live/live-guest-scope'
+import { liveGuestTerminalView } from '../../../live/live-guest-scope'
 
 export const TERMINAL_SUBSCRIBE_METHODS = [
   defineStreamingMethod({

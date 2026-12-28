@@ -9,7 +9,7 @@ import {
   type LiveRole,
   type LiveSessionState
 } from '#shared/live/live-session-contract'
-import { encodeLiveInvite } from '#shared/live/live-invite'
+import { encodeLiveInvite } from '#shared/remote-runtime/pairing/live-invite'
 import {
   PAIRING_OFFER_VERSION,
   type PairingOffer

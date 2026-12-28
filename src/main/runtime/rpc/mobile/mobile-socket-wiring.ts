@@ -27,7 +27,7 @@ import type {
 import { RelayLinkLanes } from './relay-link-lanes'
 import { countIdleBlockingConnections } from './mobile-socket-idle-passive'
 import type { RpcBinarySender } from '../transports/rpc-binary-sender'
-import type { LiveSeats } from '../../../live/live-socket-device'
+import type { LiveSeats } from '../../live/live-socket-device'
 
 export type { PreparedEarlyRelayE2EE }
 

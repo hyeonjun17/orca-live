@@ -9,7 +9,7 @@ import { readHostMachineWithin } from '../../../hosts/platform-probe/runtime-hos
 import { MACHINE_NAME_PUBLISH_WAIT_MS } from '../../../hosts/platform-probe/runtime-machine-name'
 import { botShareScopedView } from '../../../../bots/team-share/bot-share-scoped-view'
 import { workspaceTeammateOf } from '../../../../bots/team-share/agent-workspace-tracker'
-import { statusForCaller } from '../../../../live/live-guest-tabs'
+import { statusForCaller } from '../../../live/live-guest-tabs'
 import {
   ensureBundledMobileWebBundleCheckedAsync,
   warmBundledMobileWebBundle

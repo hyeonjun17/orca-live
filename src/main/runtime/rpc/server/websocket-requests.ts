@@ -23,7 +23,7 @@ import { MOBILE_RPC_METHOD_ALLOWLIST } from './runtime-rpc-mobile-method-allowli
 import { isUntaggedTrackerCall, withDefaultScopeServer } from './runtime-rpc-mobile-tracker-methods'
 import type { RuntimeRpcStagedReplies } from './runtime-rpc-staged-replies'
 import type { ShareDeviceRequests } from './share-device-requests'
-import type { LiveDeviceRequests } from '../../../live/live-device-requests'
+import type { LiveDeviceRequests } from '../../live/live-device-requests'
 
 type WebSocketRequestsHost = {
   identity: Pick<HostPairingIdentity, 'deviceRegistry'>

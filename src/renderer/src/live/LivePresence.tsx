@@ -7,6 +7,11 @@ import { sameLiveSurface, type LiveView } from './live-presence-surfaces'
 import { pauseLiveSharing, useLivePresence } from './live-presence'
 import type { LiveHost } from './use-live-hosts'
 
+async function openPeerTab(host: string, presence: LivePresence): Promise<void> {
+  const { jumpToPeer } = await import('./live-jump')
+  jumpToPeer(host, presence)
+}
+
 export const peerColor = (role: LiveRole): string =>
   role === 'owner' ? 'var(--chart-2)' : 'var(--status-success)'
 
@@ -165,9 +170,7 @@ export function LiveActivityPanel({ host }: { host: LiveHost }): React.JSX.Eleme
             <Button
               size="xs"
               variant="secondary"
-              onClick={() =>
-                void import('./live-jump').then(({ jumpToPeer }) => jumpToPeer(host.key, presence))
-              }
+              onClick={() => void openPeerTab(host.key, presence)}
             >
               {t('live.activity.go', 'Go to tab')}
             </Button>

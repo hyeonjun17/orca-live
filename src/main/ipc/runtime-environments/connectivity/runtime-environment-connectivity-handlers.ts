@@ -77,7 +77,7 @@ import {
 } from '../../../wsl/host-lifecycle/wsl-host-gate'
 import { getActiveTeamCapabilities } from '../../../orca-profiles/cloud-auth/active-team-capabilities'
 import type { RemoteServerPolicySettingsReader } from '../../../updater/releases/remote-server-release-policy'
-import { joinLiveSession } from '../../../live/live-join'
+import { joinLiveSession } from '../../../runtime/live/live-join'
 import type { LiveJoinRequest } from '#shared/live/live-session-contract'
 
 let stopPairedTeammateViewSwitch: (() => void) | null = null

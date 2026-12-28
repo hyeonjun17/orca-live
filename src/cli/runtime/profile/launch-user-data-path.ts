@@ -1,7 +1,7 @@
 import { dirname, join, resolve } from 'node:path'
 import { SERVE_USER_DATA_PATH_ENV } from '#shared/remote-runtime/serve-supervisor/serve-user-data-path'
 import { getPlatformUserDataPath } from './metadata'
-import { APP_FLAVOR } from '../../../shared/live/app-flavor'
+import { APP_FLAVOR } from '#shared/live/app-flavor'
 
 /** Dev builds read ORCA_DEV_USER_DATA_PATH rather than --user-data-dir. */
 function launchesDevApp(env: NodeJS.ProcessEnv): boolean {

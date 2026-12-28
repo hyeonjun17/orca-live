@@ -1,5 +1,5 @@
 import { pluginInstallLinkFromArguments } from '../../../shared/plugins/catalog/plugin-install-link'
-import { isLiveInvite } from '#shared/live/live-invite'
+import { isLiveInvite } from '#shared/remote-runtime/pairing/live-invite'
 
 const REPEAT_WINDOW_MS = 3_000
 const BURST_LIMIT = 5

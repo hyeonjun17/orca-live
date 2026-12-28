@@ -31,7 +31,7 @@ import {
   type TerminalMultiplexConnection
 } from './terminal-multiplex-connection'
 import type { TerminalMultiplexStream, TerminalViewportClient } from './terminal-stream-types'
-import { mayDriveTerminal } from '../../../../live/live-guest-scope'
+import { mayDriveTerminal } from '../../../live/live-guest-scope'
 
 function decodeViewportFrame(
   payload: TerminalStreamFrame['payload']

@@ -15,7 +15,7 @@ import {
   type TerminalMultiplexConnection
 } from './terminal-multiplex-connection'
 import type { TerminalMultiplexStream } from './terminal-stream-types'
-import { mayDriveTerminal } from '../../../../live/live-guest-scope'
+import { mayDriveTerminal } from '../../../live/live-guest-scope'
 
 function isInputLocked(
   { runtime, callerScope }: TerminalMultiplexConnection,

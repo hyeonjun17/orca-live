@@ -8,7 +8,7 @@ import { initializeMultiplexStream } from './terminal-multiplex-stream-initializ
 import { publishMultiplexInitialSnapshot } from './terminal-multiplex-initial-snapshot'
 import { activateMultiplexStream } from './terminal-multiplex-live-stream'
 import type { TerminalMultiplexStream } from './terminal-stream-types'
-import { liveGuestTerminalView } from '../../../../live/live-guest-scope'
+import { liveGuestTerminalView } from '../../../live/live-guest-scope'
 
 export function installMultiplexSubscribeFrame(state: TerminalMultiplexConnection): void {
   state.handleSubscribeFrame = async (payload) => {

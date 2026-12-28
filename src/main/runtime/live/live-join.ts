@@ -1,11 +1,11 @@
-import { parseLiveInvite } from '#shared/live/live-invite'
+import { parseLiveInvite } from '#shared/remote-runtime/pairing/live-invite'
 import type { LiveJoinRequest } from '#shared/live/live-session-contract'
 import { defaultServerNameForAccessLink } from '#shared/remote-runtime/host-catalog/runtime-host-default-name'
 import { listEnvironments } from '#shared/remote-runtime/host-store/runtime-environment-store'
 import { encodePairingOffer } from '#shared/remote-runtime/pairing/pairing'
 import type { VerifyAndAddRuntimeEnvironmentResult } from '#shared/remote-runtime/pairing/remote-pairing-verification'
-import { verifyAndAddRuntimeEnvironmentFromPairingCode } from '../runtime/environments/pairing/runtime-environment-pairing-verification'
-import { publishVerifiedPairing } from '../runtime/environments/pairing/runtime-environment-verified-pairing-publish'
+import { verifyAndAddRuntimeEnvironmentFromPairingCode } from '../environments/pairing/runtime-environment-pairing-verification'
+import { publishVerifiedPairing } from '../environments/pairing/runtime-environment-verified-pairing-publish'
 
 /** Saves the session's host as a server of this client. A later invite to it renews the same entry. */
 export async function joinLiveSession(

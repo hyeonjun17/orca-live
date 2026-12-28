@@ -19,7 +19,7 @@ export {
   sanitizeWorktreeName,
   sanitizeWorktreeBranchName
 } from './worktree-name-sanitization'
-import { APP_FLAVOR } from '../../../shared/live/app-flavor'
+import { APP_FLAVOR } from '#shared/live/app-flavor'
 
 export function ensurePathWithinWorkspace(targetPath: string, workspaceDir: string): string {
   const resolvedWorkspaceDir = resolve(workspaceDir)

@@ -1,6 +1,6 @@
 import { isTailnetIPv4Address } from '#shared/network/tailnet-address'
-import { normalizeSourceAddress } from '../runtime/rpc/transports/websocket/source-admission/network-source-class'
-import type { WebSocketSourceGuard } from '../runtime/rpc/transports/websocket/source-admission/ws-network-source-guard'
+import { normalizeSourceAddress } from '../rpc/transports/websocket/source-admission/network-source-class'
+import type { WebSocketSourceGuard } from '../rpc/transports/websocket/source-admission/ws-network-source-guard'
 
 /** Stricter than a paired server's guard: LAN peers are refused too, and so is an unknown address. */
 export function isLiveSourceAddress(remoteAddress: string | undefined): boolean {

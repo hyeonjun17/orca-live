@@ -1,6 +1,5 @@
-import { execFile } from 'node:child_process'
 import { networkInterfaces } from 'node:os'
-import { promisify } from 'node:util'
+import { runProcess } from '@orca/process-host'
 import { isTailnetIPv4Address } from '#shared/network/tailnet-address'
 
 const TAILSCALE_BINARIES = [
@@ -13,17 +12,18 @@ const TAILSCALE_BINARIES = [
 ]
 const TAILSCALE_TIMEOUT_MS = 3000
 
-const run = promisify(execFile)
-
-type Interfaces = ReturnType<typeof networkInterfaces>
+type Interfaces = Record<string, readonly { address: string }[] | undefined>
 
 async function askTailscale(binary: string): Promise<string> {
-  const { stdout } = await run(binary, ['ip', '-4'], {
-    timeout: TAILSCALE_TIMEOUT_MS,
+  const result = await runProcess({
+    program: binary,
+    args: ['ip', '-4'],
+    timeoutMs: TAILSCALE_TIMEOUT_MS,
+    maxOutputBytes: 4096,
     // The macOS app's binary would otherwise be free to start as the app.
     env: { ...process.env, TAILSCALE_BE_CLI: '1' }
   })
-  return stdout
+  return result.code === 0 && !result.timedOut && !result.outputTruncated ? result.stdout : ''
 }
 
 /** Twingate, WARP and carriers share 100.64/10, so an adapter counts only when it is Tailscale's. */

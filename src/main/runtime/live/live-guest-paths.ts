@@ -2,9 +2,9 @@
 // owner has open. Everyone else passes through unchanged.
 import { realpath } from 'node:fs/promises'
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
-import type { RpcCallerScope } from '../runtime/rpc/callers/rpc-caller-scope'
-import type { OrcaRuntimeService } from '../runtime/orca-runtime'
-import { liveSessionServiceOf } from './live-service-registry'
+import type { RpcCallerScope } from '../rpc/callers/rpc-caller-scope'
+import type { OrcaRuntimeService } from '../orca-runtime'
+import { liveSessionServiceOf } from '../../live/live-service-registry'
 import { LOCAL_EXECUTION_HOST_ID } from '#shared/execution-host/execution-host'
 
 const OUTSIDE = 'path_not_found'

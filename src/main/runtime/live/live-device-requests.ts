@@ -1,13 +1,13 @@
 import type { WebSocket } from 'ws'
-import type { RpcCallerScope } from '../runtime/rpc/callers/rpc-caller-scope'
-import type { RpcRequest } from '../runtime/rpc/core'
-import type { AuthenticatedMobileSocket } from '../runtime/rpc/mobile/mobile-socket-wiring'
-import type { BuildRpcError } from '../runtime/rpc/responses/rpc-response'
-import type { DeviceRequests } from '../runtime/rpc/server/device-requests'
-import type { RuntimeRpcStagedReplies } from '../runtime/rpc/server/runtime-rpc-staged-replies'
-import type { RpcBinarySender } from '../runtime/rpc/transports/rpc-binary-sender'
-import type { LiveSessionService } from './live-session-service'
-import type { LiveSeat } from './live-tokens'
+import type { RpcCallerScope } from '../rpc/callers/rpc-caller-scope'
+import type { RpcRequest } from '../rpc/core'
+import type { AuthenticatedMobileSocket } from '../rpc/mobile/mobile-socket-wiring'
+import type { BuildRpcError } from '../rpc/responses/rpc-response'
+import type { DeviceRequests } from '../rpc/server/device-requests'
+import type { RuntimeRpcStagedReplies } from '../rpc/server/runtime-rpc-staged-replies'
+import type { RpcBinarySender } from '../rpc/transports/rpc-binary-sender'
+import type { LiveSessionService } from '../../live/live-session-service'
+import type { LiveSeat } from '../../live/live-tokens'
 
 /** The owner's own seat acts as a paired desktop does; a guest gets the guest scope. */
 const scopeOf = (seat: LiveSeat): RpcCallerScope =>

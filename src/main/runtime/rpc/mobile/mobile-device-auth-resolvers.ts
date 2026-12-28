@@ -3,7 +3,7 @@ import type { E2EEAuthenticatedDevice } from '../server/mobile-e2ee-authenticate
 import type { DeviceKeyResolution } from './e2ee/mobile-e2ee-auth-validation'
 import { resolveSocketDeviceKey, type SocketDeviceStores } from './mobile-socket-device-key'
 import type { MobileSocketTransportMetadata } from './mobile-socket-wiring'
-import { resolveLiveDevice } from '../../../live/live-socket-device'
+import { resolveLiveDevice } from '../../live/live-socket-device'
 
 export function createMobileDeviceAuthResolvers(
   stores: SocketDeviceStores,

@@ -4,7 +4,7 @@ import { teammateMethodClass } from '../../../bots/team-share/teammate-rules'
 import { PHONE_CHAT_METHODS } from './phone-chat-methods'
 import type { RpcMethodPermission, RuntimeDeviceGrant } from './rpc-method-permission'
 import type { RpcMethodShare } from '../../../../shared/bots/sharing/bot-share-rpc-methods'
-import { denyLiveGuestMethod, type LiveGuestCallerScope } from '../../../live/live-guest-scope'
+import { denyLiveGuestMethod, type LiveGuestCallerScope } from '../../live/live-guest-scope'
 
 export type RpcCallerScope =
   | { kind: 'owner' }

@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useTranslate } from '@/i18n/use-translate'
-import { joinLiveSession, liveErrorText, startLiveSession } from './live-session-actions'
+import { joinLiveSession, startLiveSession } from './live-session-actions'
 import { LiveSessionCard } from './LiveSessionCard'
 import { refollowLiveHosts } from './live-session-connections'
 import { readLiveName, saveLiveName, useLiveSessionStore } from './live-session-store'
@@ -22,7 +22,7 @@ function NameField(): React.JSX.Element {
   }
   return (
     <div className="flex items-center gap-2">
-      <Label htmlFor="live-name" className="shrink-0 text-xs">
+      <Label htmlFor="live-name" variant="dialog-field" className="shrink-0">
         {t('live.panel.name', 'Your name')}
       </Label>
       <Input
@@ -30,7 +30,7 @@ function NameField(): React.JSX.Element {
         value={name}
         maxLength={60}
         placeholder={t('live.panel.namePlaceholder', 'Shown to the other person')}
-        className="h-7 text-xs md:text-xs"
+        density="compact"
         onChange={(event) => setName(event.target.value)}
         onBlur={save}
       />
@@ -63,23 +63,14 @@ function JoinForm(): React.JSX.Element {
   const t = useTranslate()
   const pending = useLiveSessionStore((store) => store.pendingInvite)
   const [typed, setTyped] = useState('')
-  const [failure, setFailure] = useState<string | null>(null)
-  const [joining, setJoining] = useState(false)
+  const { busy: joining, error: failure, run, clearError } = useLiveAction()
   const invite = pending ?? typed
 
   const join = async (): Promise<void> => {
-    setJoining(true)
-    setFailure(null)
-    try {
-      const name = await joinLiveSession(invite.trim())
-      useLiveSessionStore.setState({ pendingInvite: null })
-      setTyped('')
-      toast.success(t('live.panel.joined', 'Joined {{name}}', { name }))
-    } catch (error) {
-      setFailure(liveErrorText(error))
-    } finally {
-      setJoining(false)
-    }
+    const name = await joinLiveSession(invite.trim())
+    useLiveSessionStore.setState({ pendingInvite: null })
+    setTyped('')
+    toast.success(t('live.panel.joined', 'Joined {{name}}', { name }))
   }
 
   return (
@@ -87,10 +78,10 @@ function JoinForm(): React.JSX.Element {
       className="space-y-1.5"
       onSubmit={(event) => {
         event.preventDefault()
-        void join()
+        run(join)
       }}
     >
-      <Label htmlFor="live-invite" className="text-xs">
+      <Label htmlFor="live-invite" variant="dialog-field">
         {t('live.panel.joinTitle', 'Join with an invite')}
       </Label>
       <div className="flex items-center gap-2">
@@ -98,10 +89,11 @@ function JoinForm(): React.JSX.Element {
           id="live-invite"
           value={invite}
           placeholder={t('live.panel.invitePlaceholder', 'orca-live://join?code=…')}
-          className="h-7 font-mono text-xs md:text-xs"
+          density="compact"
+          variant="code"
           onChange={(event) => {
             setTyped(event.target.value)
-            setFailure(null)
+            clearError()
             useLiveSessionStore.setState({ pendingInvite: null })
           }}
         />

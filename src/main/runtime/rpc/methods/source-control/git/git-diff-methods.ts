@@ -10,7 +10,7 @@ import {
   GitBlame,
   GitDiff
 } from '../../../../../../shared/rpc-contract/source-control/git-params'
-import { assertGuestDiffInside } from '../../../../../live/live-guest-paths'
+import { assertGuestDiffInside } from '../../../../live/live-guest-paths'
 
 // Only WebSocket callers set clientKind; local/in-process diffs retain uncapped fidelity.
 function remoteDiffContentBudget(

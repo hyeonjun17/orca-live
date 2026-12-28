@@ -70,9 +70,13 @@ export function LiveSessionStatusSegment(): React.JSX.Element {
         align="end"
         sideOffset={8}
         {...STATUS_BAR_CONTEXT_MENU_EXEMPT_PROPS}
-        className="max-h-[min(85vh,var(--radix-popover-content-available-height))] w-88 max-w-[calc(100vw-2rem)] overflow-y-auto p-0 scrollbar-sleek"
+        tone="panel"
+        wheelScroll
+        className="w-88 max-w-[calc(100vw-2rem)]"
       >
-        <LiveSessionPanel.WithFallback fallback={null} hosts={hosts} />
+        <div className="max-h-[min(85vh,var(--radix-popover-content-available-height))] overflow-y-auto scrollbar-sleek">
+          <LiveSessionPanel.WithFallback fallback={null} hosts={hosts} />
+        </div>
       </PopoverContent>
     </Popover>
   )

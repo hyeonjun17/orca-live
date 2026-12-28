@@ -3,7 +3,7 @@ import type {
   RuntimeMobileSessionTabsResult,
   RuntimeStatus
 } from '#shared/remote-runtime/session-graph/runtime-session-contracts'
-import type { RpcCallerScope } from '../runtime/rpc/callers/rpc-caller-scope'
+import type { RpcCallerScope } from '../rpc/callers/rpc-caller-scope'
 import { mayDriveTerminal } from './live-guest-scope'
 
 type Caller = { runtime: object; callerScope?: RpcCallerScope }

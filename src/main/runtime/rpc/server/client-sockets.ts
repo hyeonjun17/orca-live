@@ -9,7 +9,7 @@ import type { BotShareDeviceStore } from './pairing/bot-share-device-store'
 import type { DeviceRegistry } from './pairing/device-registry'
 import type { E2EEKeypair } from './pairing/e2ee-keypair'
 import { RuntimeClientConnectionLog } from './runtime-rpc-client-connection-log'
-import type { LiveSeats } from '../../../live/live-socket-device'
+import type { LiveSeats } from '../../live/live-socket-device'
 
 type ClientSocketsHost = {
   liveSeats: LiveSeats

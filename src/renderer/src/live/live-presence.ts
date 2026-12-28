@@ -6,6 +6,10 @@ import type {
   LiveSessionState
 } from '#shared/live/live-session-contract'
 import { workspaceOwnerKeys } from '@/lib/workspace/ownership/worktree-runtime-owner-state'
+import {
+  installWindowVisibilityInterval,
+  isWindowVisible
+} from '@/lib/window-activity/window-visibility-interval'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { subscribeAppStoreKeys } from '@/store/use-app-store-keys'
 import { onLiveSurfaceChange } from './live-surface-registry'
@@ -63,7 +67,7 @@ function startPublishing(
   function refresh(): void {
     timer = undefined
     lastRefresh = performance.now()
-    local = frontLiveView(host)
+    local = isWindowVisible() ? frontLiveView(host) : null
     if (local?.anchor?.element !== anchor) {
       unlisten?.()
       anchor = local?.anchor?.element
@@ -163,7 +167,9 @@ function startPublishing(
     }
   })
   const offMount = onLiveSurfaceChange(schedule)
-  const heartbeat = setInterval(schedule, HEARTBEAT_MS)
+  const stopHeartbeat = installWindowVisibilityInterval({ run: schedule, intervalMs: HEARTBEAT_MS })
+  // Clear the other client's preview immediately when this window becomes hidden.
+  document.addEventListener('visibilitychange', schedule)
   document.addEventListener('pointermove', move, true)
   document.addEventListener('focusin', schedule, true)
   document.addEventListener('focusout', schedule, true)
@@ -172,7 +178,8 @@ function startPublishing(
   schedule()
   return () => {
     stopped = true
-    clearInterval(heartbeat)
+    stopHeartbeat()
+    document.removeEventListener('visibilitychange', schedule)
     clearTimeout(timer)
     unlisten?.()
     offMount()

@@ -1,4 +1,4 @@
-import { assertGuestSaveInside } from '../../../../live/live-guest-paths'
+import { assertGuestSaveInside } from '../../../live/live-guest-paths'
 import { defineMethod } from '../../core'
 import { FILE_REPLACE_WITH_UPLOAD_METHOD } from '../../../../../shared/file-write/file-bytes-write'
 import {
