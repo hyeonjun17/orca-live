@@ -1,6 +1,35 @@
-<h1 align="center">
+# Orca Live
+
+Orca Live는 [Orca](https://github.com/stablyai/orca)에 실시간 협업 기능을 추가한 비공식 포크입니다. **두 사람이 각자의 Mac에서 같은 원격 프로젝트를 함께 편집할 수 있습니다.** 호스트가 Tailscale을 통해 Linux 서버에 SSH로 연결하면 게스트는 같은 Tailscale 네트워크에서 초대 링크로 서버의 Live 세션에 참여합니다. 호스트의 SSH 키를 공유할 필요가 없습니다.
+
+**[Mac 앱 빌드](docs/readme/orca-live.ko.md#소스에서-빌드하기)** · **[설치와 연결](docs/readme/orca-live.ko.md#설치와-연결)** · **[연결 문제 해결](docs/readme/orca-live.ko.md#공유-범위와-연결-확인)**
+
+## Live에서 추가한 기능
+
+| 기능                | 동작                                                                                                                                                      |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 색상 커서와 탭 이동 | 같은 파일이나 터미널에서 상대의 이름과 커서가 보입니다. 상대가 다른 탭에 있으면 **탭으로 이동**을 눌러 해당 탭을 열 수 있습니다.                          |
+| 프롬프트 미리보기   | 세션 패널에서 상대가 앱 내 채팅창에 작성 중인 초안과 터미널의 현재 줄을 확인할 수 있습니다.                                                               |
+| 터미널 공유         | 작업 권한을 받은 게스트는 `⌘T`로 새 탭을 열고 자신이 만든 터미널에 명령을 입력할 수 있습니다. 두 사람 모두 입력한 명령과 실행 결과를 볼 수 있습니다.      |
+| 파일 편집과 저장    | 상대가 편집 중인 파일과 현재 줄의 내용이 저장 전에도 보입니다. 게스트가 편집하는 동안 디스크의 파일이 바뀌면 `⌘S`를 눌러도 기존 내용을 덮어쓰지 않습니다. |
+| 권한 관리           | 게스트는 보기 전용으로 시작합니다. 호스트는 작업 권한을 부여하거나 회수하고 게스트를 내보낼 수 있습니다. **세션 종료**를 누르면 초대 링크도 만료됩니다.   |
+| 공유 일시 정지      | **일시 정지**를 누르거나 창을 숨기면 상대 화면에서 내 커서와 초안이 사라집니다. 공유 터미널 출력과 저장된 파일은 계속 보입니다.                           |
+
+## Mac 두 대로 시작하기
+
+1. **준비** — Apple Silicon Mac 두 대에 [같은 버전의 Orca Live](docs/readme/orca-live.ko.md#소스에서-빌드하기)를 설치합니다. 두 Mac과 Linux x64 서버를 같은 Tailscale 네트워크에 연결합니다.
+2. **호스트** — **SSH 호스트 추가**로 서버에 연결하고 프로젝트를 엽니다. 하단의 두 사람 아이콘을 누른 뒤 원격 서버 이름 옆의 **라이브 세션 시작**을 선택합니다. **게스트 초대 링크 복사**를 눌러 게스트에게 링크를 보냅니다.
+3. **게스트** — 두 사람 아이콘을 누르고 **초대 링크로 참여**에 링크를 붙여 넣은 뒤 **참여**를 누릅니다. 파일을 편집하거나 새 터미널을 열려면 **작업 권한 요청**을 누릅니다. 호스트가 **작업 허용**을 선택하면 작업을 시작할 수 있습니다.
+
+> [!WARNING]
+> 게스트에게는 선택한 서버에 등록된 **모든 프로젝트와 공유 터미널**이 보입니다. 작업을 허용하면 게스트의 명령이 호스트의 서버 계정 권한으로 실행됩니다. 한 프로젝트만 공유하려면 전용 서버 환경을 사용하세요.
+
+<details>
+<summary>원본 Orca 소개와 문서 보기 · 아래 다운로드 링크는 원본 Orca용입니다</summary>
+
+<h2 align="center">
   <a href="https://orca.dev"><img src="resources/build/icon.png" alt="Orca" width="64" valign="middle" /></a> Orca
-</h1>
+</h2>
 
 <p align="center">
   <a href="https://github.com/stablyai/orca"><img src="https://img.shields.io/github/stars/stablyai/orca?style=flat&amp;label=%E2%98%85&amp;color=08C" alt="GitHub stars" /></a>
@@ -339,6 +368,8 @@ Want to contribute or run locally? See our [CONTRIBUTING.md](.github/CONTRIBUTIN
 ## Signed Builds
 
 Windows code signing sponsored/provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+</details>
 
 ## License
 

@@ -1,3 +1,5 @@
+> **Orca Live**의 [추가 기능](../../README.md#live에서-추가한-기능)과 [빌드·설치·사용법](orca-live.ko.md)을 확인하세요. 아래는 원본 Orca의 한국어 문서입니다.
+
 <h1 align="center">
   <a href="https://orca.dev"><img src="../../resources/build/icon.png" alt="Orca" width="64" valign="middle" /></a> Orca
 </h1>
