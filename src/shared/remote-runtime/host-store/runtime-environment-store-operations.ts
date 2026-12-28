@@ -106,7 +106,9 @@ function saveEnvironmentFromPairingCode(
       runtimeId: args.runtimeId,
       hostPlatform: args.hostPlatform,
       // A caller that can't tell (the CLI) keeps a tunnel pairing's dependency while the code stays loopback.
-      connectionDependency: args.connectionDependency ?? samePaired.connectionDependency
+      connectionDependency: args.connectionDependency ?? samePaired.connectionDependency,
+      // Why: a lasting pairing over a live seat must not stay replaceable by the next invite.
+      endsLiveSeat: samePaired.source === 'live-session' && args.source !== 'live-session'
     })
     return { environment, updatedExisting: true }
   }
@@ -199,6 +201,7 @@ export function replaceEnvironmentPairing(
     runtimeId?: string
     hostPlatform?: NodeJS.Platform
     connectionDependency?: 'ssh-tunnel'
+    endsLiveSeat?: boolean
     expectedPairingRevision?: number
   }
 ): KnownRuntimeEnvironment {
@@ -214,7 +217,7 @@ export function replaceEnvironmentPairing(
     runtimeId: args.runtimeId ?? existing.runtimeId,
     hostPlatform:
       args.hostPlatform ?? findEnvironmentWithHostKey([existing], offer.publicKeyB64)?.hostPlatform,
-    ...(existing.source ? { source: existing.source } : {}),
+    ...(existing.source && !args.endsLiveSeat ? { source: existing.source } : {}),
     ...getPairingConnectionDependency(args.connectionDependency, offer)
   })
   const next = {

@@ -29,7 +29,7 @@ export const PublicRuntimeAccessEndpointSchema = lazyZodSchema(() =>
 export type PublicRuntimeAccessEndpoint = z.infer<typeof PublicRuntimeAccessEndpointSchema>
 
 export const RuntimeEnvironmentSourceSchema = lazyZodSchema(() =>
-  z.enum(['manual', 'ephemeral-vm'])
+  z.enum(['manual', 'ephemeral-vm', 'live-session'])
 )
 export type RuntimeEnvironmentSource = z.infer<typeof RuntimeEnvironmentSourceSchema>
 

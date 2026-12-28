@@ -130,6 +130,7 @@ function requestDesktopActivation(
     return
   }
   state.deepLinks.capture(argv, publishDeepLink)
+  state.liveInviteLinks.capture(argv, (link) => sendToMainWindow('live:openInvite', link))
   state.pluginInstallLinks.capture(argv, (link) => {
     sendToMainWindow('ui:openPluginInstallLink', link)
   })
@@ -259,6 +260,7 @@ if (preflightReady) {
   })
   state.deepLinks.capture(process.argv)
   state.pluginInstallLinks.capture(process.argv)
+  state.liveInviteLinks.capture(process.argv)
   // The first renderer pulls on mount; nothing listens this early.
   state.osOpenedDocuments.capture(process.argv)
   registerMainProcessIpcHandlers()

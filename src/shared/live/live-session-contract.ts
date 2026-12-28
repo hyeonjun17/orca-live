@@ -32,5 +32,6 @@ export type LiveSubscriptionFrame =
 
 export type LiveInvites = { guestInvite: string; ownerInvite: string }
 
-export const LIVE_GUEST_REFUSED = 'live_guest_refused'
+export type LiveJoinRequest = { invite: string }
+
 export const LIVE_NAME_MAX_CHARACTERS = 60

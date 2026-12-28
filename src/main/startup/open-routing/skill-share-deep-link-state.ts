@@ -1,4 +1,5 @@
 import { pluginInstallLinkFromArguments } from '../../../shared/plugins/catalog/plugin-install-link'
+import { isLiveInvite } from '#shared/live/live-invite'
 
 const REPEAT_WINDOW_MS = 3_000
 const BURST_LIMIT = 5
@@ -40,5 +41,12 @@ export class PendingDeepLinkState {
 export class PluginInstallLinkState extends PendingDeepLinkState {
   constructor(now?: () => number) {
     super(pluginInstallLinkFromArguments, now)
+  }
+}
+
+/** Holds an `orca-live://join` invite until the window takes it. */
+export class LiveInviteLinkState extends PendingDeepLinkState {
+  constructor(now?: () => number) {
+    super((argv) => argv.find(isLiveInvite) ?? null, now)
   }
 }

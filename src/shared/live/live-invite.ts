@@ -34,3 +34,7 @@ export function parseLiveInvite(input: string): PairingOffer | null {
   // A phone or Relay offer is no live seat.
   return offer && offer.scope === 'runtime' && !offer.relay ? offer : null
 }
+
+export function isLiveInvite(value: string): boolean {
+  return value.startsWith(`${LIVE_INVITE_SCHEME}:`) && parseLiveInvite(value) !== null
+}

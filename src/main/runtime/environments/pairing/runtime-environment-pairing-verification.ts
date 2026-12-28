@@ -33,6 +33,7 @@ type VerifyAndAddRuntimeEnvironmentArgs = {
   name: string
   pairingCode: string
   allowLoopback?: boolean
+  source?: 'live-session'
 }
 
 type VerifiedPairingCode = {
@@ -114,12 +115,16 @@ export async function verifyAndAddRuntimeEnvironmentFromPairingCode(
     return pairingSaveFailure(error, 'hostSaveFailed')
   }
   // Save a token only this computer holds; the link stops working once it is used.
-  const environment = await exchangeSavedEnvironmentPairing({
-    userDataPath,
-    saved: outcome.environment,
-    offer: link.pairing,
-    hostCapabilities: runtimeStatus.capabilities
-  })
+  // A live seat has no device to exchange: its token lasts as long as the session.
+  const environment =
+    args.source === 'live-session'
+      ? outcome.environment
+      : await exchangeSavedEnvironmentPairing({
+          userDataPath,
+          saved: outcome.environment,
+          offer: link.pairing,
+          hostCapabilities: runtimeStatus.capabilities
+        })
   return {
     ok: true,
     environment: redactRuntimeEnvironment(environment),

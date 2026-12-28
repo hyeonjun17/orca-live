@@ -68,6 +68,10 @@ export function assertPairingReplaceableByAdd(
   if (source === 'ephemeral-vm') {
     throw remoteServerPairingStoreError('alreadyPairedCloudIdentity', named)
   }
+  // Why: a live seat ends with its session, so it must not take the place of a lasting pairing.
+  if (source === 'live-session' && environment.source !== 'live-session') {
+    throw remoteServerPairingStoreError('alreadyPairedAddAgain', named)
+  }
   if (environment.orcadDeployment?.kind === 'wsl') {
     throw remoteServerPairingStoreError('alreadyPairedWslHost', named)
   }
