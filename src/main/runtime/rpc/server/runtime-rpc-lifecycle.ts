@@ -25,6 +25,7 @@ import {
 import { startRuntimeSocketTransport } from './runtime-rpc-socket-start'
 import type { SharingCutoff } from './sharing-cutoff'
 import type { WebSocketListener } from './websocket-listener'
+import type { LiveSessionService } from '../../../live/live-session-service'
 
 type RuntimeRpcLifecycleOptions = {
   userDataPath: string
@@ -35,6 +36,7 @@ type RuntimeRpcLifecycleOptions = {
 }
 
 type RuntimeRpcLifecycleHost = {
+  live: Pick<LiveSessionService, 'stop'>
   runtime: Pick<OrcaRuntimeService, 'getRuntimeId' | 'notifyBotShareHostKeyReady'>
   localRequests: Pick<LocalRpcRequests, 'receive'>
   identity: Pick<
@@ -141,6 +143,7 @@ export class RuntimeRpcLifecycle {
   async stop(): Promise<void> {
     const { host } = this
     host.sharingCutoff.stopFollowing()
+    await host.live.stop()
     // Fence new exposure and await pending rebind before snapshotting transports, or late wide listeners can leak into cleared arrays (STA-2370).
     const pendingExposure = host.listener.fenceExposure()
     if (pendingExposure) {

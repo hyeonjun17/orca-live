@@ -4,6 +4,7 @@ import { teammateMethodClass } from '../../../bots/team-share/teammate-rules'
 import { PHONE_CHAT_METHODS } from './phone-chat-methods'
 import type { RpcMethodPermission, RuntimeDeviceGrant } from './rpc-method-permission'
 import type { RpcMethodShare } from '../../../../shared/bots/sharing/bot-share-rpc-methods'
+import { denyLiveGuestMethod, type LiveGuestCallerScope } from '../../../live/live-guest-scope'
 
 export type RpcCallerScope =
   | { kind: 'owner' }
@@ -18,6 +19,8 @@ export type RpcCallerScope =
     }
   /** A teammate the owner shared one bot with, by the share row their device key signed in as. */
   | BotShareCallerScope
+  /** A live session's guest, by its seat (src/main/live). */
+  | LiveGuestCallerScope
 
 export type BotShareCallerScope = {
   kind: 'bot-share'
@@ -77,6 +80,9 @@ export function denyRpcMethodForCaller(
       : share !== undefined && share !== 'not-shared'
     const allowed = shared && (!scope.chatOnly || PHONE_CHAT_METHODS.has(methodName))
     return allowed ? null : `Method '${methodName}' is not available to a shared agent's teammates`
+  }
+  if (scope.kind === 'live-guest') {
+    return denyLiveGuestMethod(methodName)
   }
   if (scope.kind === 'owner' || permission === undefined) {
     return null

@@ -7,11 +7,14 @@ import { botSharePrincipalOf, toAuthenticatedDevice } from '../server/pairing/de
 import type { E2EEAuthenticatedDevice } from '../server/mobile-e2ee-authenticated-device'
 import type { DeviceKeyResolution } from './e2ee/mobile-e2ee-auth-validation'
 import type { LaneCarrier, MobileSocketTransportMetadata } from './mobile-socket-transport'
+import type { LiveSeats } from '../../../live/live-socket-device'
 
 export type SocketDeviceStores = {
   registry: DeviceRegistry
   // Absent, no share device signs in.
   shares: BotShareDeviceStore | undefined
+  // Absent, no live session seat signs in.
+  live?: LiveSeats
 }
 
 export { toAuthenticatedDevice }
@@ -50,6 +53,10 @@ export function resolveSocketDeviceKey(
 ): DeviceKeyResolution<E2EEAuthenticatedDevice> {
   if (metadata.transport === 'relay' && metadata.carrier) {
     return resolveLaneDeviceKey(stores.shares, deviceId, metadata.carrier)
+  }
+  // Refused, not unknown: the client would erase a key that is good on the daemon's own listener.
+  if (metadata.transport === 'direct' && metadata.live) {
+    return { kind: 'refused' }
   }
   const share = stores.shares?.lookupDeviceKey(deviceId) ?? { kind: 'unknown' }
   if (share.kind === 'found') {
@@ -92,6 +99,9 @@ export function socketStillAuthenticated(
   stores: SocketDeviceStores,
   device: E2EEAuthenticatedDevice
 ): boolean {
+  if (device.live) {
+    return stores.live?.isSeated(device.live) === true
+  }
   const current = device.botShare
     ? stores.shares?.resolveAuthenticatedPrincipal(device.deviceId, device.botShare)
     : stores.registry.resolveAuthenticatedPrincipal(device)

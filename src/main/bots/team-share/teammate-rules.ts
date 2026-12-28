@@ -251,6 +251,10 @@ export function selectsInList(
   scope: RpcCallerScope | undefined,
   list: 'host' | TeammateTabListKey
 ): boolean {
+  // A live guest shares the host's list, so its new tab must not take the owner's selection.
+  if (scope?.kind === 'live-guest') {
+    return false
+  }
   return scope?.kind !== 'bot-share'
     ? list === 'host'
     : scope.viewedBy === undefined && list === teammateTabListKey(scope)
@@ -341,7 +345,7 @@ export function viewedTabListOf(
 
 /** Whether a caller's reads write, and read, the host's read marks: the owner's devices only. */
 export function ownsHostReadMarks(scope: RpcCallerScope | undefined): boolean {
-  return scope?.kind !== 'bot-share'
+  return scope?.kind !== 'bot-share' && scope?.kind !== 'live-guest'
 }
 
 /** The client the host's unread verdicts go to: an owner's device reading its own list; a watched

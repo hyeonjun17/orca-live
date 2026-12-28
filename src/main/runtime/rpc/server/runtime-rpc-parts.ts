@@ -30,6 +30,8 @@ import { WebSocketDispatchAborts } from './web-socket-dispatch-aborts'
 import { WebSocketListener } from './websocket-listener'
 import { WebSocketRequests } from './websocket-requests'
 import { createPairingParts } from './pairing/pairing-parts'
+import { createLiveSessionService } from '../../../live/create-live-session-service'
+import { LiveDeviceRequests } from '../../../live/live-device-requests'
 
 export type RuntimeRpcParts = ReturnType<typeof createRuntimeRpcParts>
 
@@ -77,8 +79,14 @@ export function createRuntimeRpcParts({
     { runtime, admission, transports }
   )
 
+  const live = createLiveSessionService(runtime, {
+    identity: () => identity,
+    admission,
+    sockets: () => sockets
+  })
   const sockets: ClientSockets = new ClientSockets({
     admission,
+    liveSeats: live,
     events: () => socketEvents,
     answerText: (socket, plaintext, reply, sendBinary) =>
       webSocketRequests.handle(
@@ -171,6 +179,7 @@ export function createRuntimeRpcParts({
     runtime,
     buildError
   })
+  const liveRequests = new LiveDeviceRequests({ live, stagedReplies, deviceRequests, buildError })
   const pairedDeviceContexts = new PairedDeviceContexts({
     identity,
     desktopClients,
@@ -190,6 +199,7 @@ export function createRuntimeRpcParts({
     stagedReplies,
     serverRelay,
     shareRequests,
+    liveRequests,
     deviceRequests,
     pairedDeviceContexts,
     dispatcher,
@@ -198,6 +208,7 @@ export function createRuntimeRpcParts({
     buildError
   })
   const socketEvents = new ClientSocketEvents({
+    live,
     accountPhones,
     teammateDevices,
     sourceRecorder: pairing.sourceRecorder,
@@ -220,6 +231,7 @@ export function createRuntimeRpcParts({
     { userDataPath, pid, platform, enableWebSocket, keepaliveIntervalMs },
     {
       runtime,
+      live,
       localRequests,
       identity,
       listener,

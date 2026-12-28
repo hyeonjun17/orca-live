@@ -38,6 +38,9 @@ export function getCleanupRequest(
       subscription.remoteSubscriptionId
     )
   }
+  if (subscription.method === 'live.subscribe' && subscription.remoteSubscriptionId) {
+    return cleanupBySubscriptionId('live.unsubscribe', subscription.remoteSubscriptionId)
+  }
   if (subscription.method === 'files.watch' && subscription.remoteSubscriptionId) {
     return cleanupBySubscriptionId('files.unwatch', subscription.remoteSubscriptionId)
   }

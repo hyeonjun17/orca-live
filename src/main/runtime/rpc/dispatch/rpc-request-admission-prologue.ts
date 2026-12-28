@@ -41,6 +41,7 @@ import {
 } from '../../../bots/team-share/teammate-call-admission'
 import { rpcCallContext } from '../rpc-call-context'
 import { teammateHomeFirst } from '../../../bots/team-share/teammate-home-first'
+import { refuseLiveGuestCall } from '../../../live/live-guest-scope'
 
 const HOST_WINDOW_REFUSAL =
   "A teammate's pages and navigation stay on their own computer, never on the host's window."
@@ -115,6 +116,10 @@ export function admitRpcRequest<M extends RpcMethod | RpcStreamingMethod>(
       )
     }
     const admitted = { method, request, caller, params: parsedParams.value }
+    if (callerScope.kind === 'live-guest') {
+      const refusal = refuseLiveGuestCall(runtime, callerScope, method.name, admitted.params)
+      return refusal ? reject(errorResponse(request.id, meta, 'forbidden', refusal)) : admitted
+    }
     if (callerScope.kind !== 'bot-share') {
       return admitted
     }

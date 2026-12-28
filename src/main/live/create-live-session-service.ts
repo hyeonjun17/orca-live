@@ -1,0 +1,43 @@
+import type { ClientAdmission } from '../runtime/rpc/server/client-admission'
+import type { ClientSockets } from '../runtime/rpc/server/client-sockets'
+import type { HostPairingIdentity } from '../runtime/rpc/server/pairing/host-pairing-identity'
+import { LiveListener } from './live-listener'
+import { registerLiveSessionService } from './live-service-registry'
+import { LiveSessionService } from './live-session-service'
+import { findTailscaleIPv4 } from './tailscale-address'
+
+type LiveServerParts = {
+  identity: () => HostPairingIdentity
+  admission: Pick<ClientAdmission, 'guardSources'>
+  sockets: () => ClientSockets
+}
+
+/** Joins the live session to the RPC server that carries it. The getters break the parts' cycle. */
+export function createLiveSessionService(
+  runtime: object,
+  { identity, admission, sockets }: LiveServerParts
+): LiveSessionService {
+  let listener: LiveListener | null = null
+  const service: LiveSessionService = new LiveSessionService({
+    identity: () => {
+      const { publicKeyB64, hostDescriptor } = identity()
+      return publicKeyB64 ? { publicKeyB64, ...(hostDescriptor ? { hostDescriptor } : {}) } : null
+    },
+    listen: async (host) => {
+      const opened = new LiveListener({ identity: identity(), admission, sockets: sockets() })
+      const serving = await opened.start(host)
+      listener = opened
+      return serving
+    },
+    stopListening: async () => {
+      const closing = listener
+      listener = null
+      await closing?.stop()
+    },
+    tailnetAddress: () => findTailscaleIPv4(),
+    closeEndedSockets: () =>
+      sockets().close(({ device }) => device.live !== undefined && !service.isSeated(device.live))
+  })
+  registerLiveSessionService(runtime, service)
+  return service
+}

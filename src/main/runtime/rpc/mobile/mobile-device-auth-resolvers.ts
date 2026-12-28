@@ -3,6 +3,7 @@ import type { E2EEAuthenticatedDevice } from '../server/mobile-e2ee-authenticate
 import type { DeviceKeyResolution } from './e2ee/mobile-e2ee-auth-validation'
 import { resolveSocketDeviceKey, type SocketDeviceStores } from './mobile-socket-device-key'
 import type { MobileSocketTransportMetadata } from './mobile-socket-wiring'
+import { resolveLiveDevice } from '../../../live/live-socket-device'
 
 export function createMobileDeviceAuthResolvers(
   stores: SocketDeviceStores,
@@ -13,6 +14,9 @@ export function createMobileDeviceAuthResolvers(
 } {
   return {
     resolveAuthenticatedDevice: (token) => {
+      if (metadata.transport === 'direct' && metadata.live) {
+        return resolveLiveDevice(stores.live, token)
+      }
       // A lane signs in by a share's device key alone.
       if (metadata.transport === 'relay' && metadata.carrier) {
         return null

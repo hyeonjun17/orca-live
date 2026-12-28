@@ -128,6 +128,7 @@ async function publishToPhone({
     clientId: undefined,
     viewer: { deviceId: undefined, followsHostRespawn: false },
     pairedDeviceId: undefined,
+    callerScope: undefined,
     isMobile: true,
     supportsDesktopViewportClaims: false,
     supportsWriteUnavailable: false,

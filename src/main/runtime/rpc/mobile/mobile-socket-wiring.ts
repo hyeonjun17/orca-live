@@ -27,6 +27,7 @@ import type {
 import { RelayLinkLanes } from './relay-link-lanes'
 import { countIdleBlockingConnections } from './mobile-socket-idle-passive'
 import type { RpcBinarySender } from '../transports/rpc-binary-sender'
+import type { LiveSeats } from '../../../live/live-socket-device'
 
 export type { PreparedEarlyRelayE2EE }
 
@@ -36,6 +37,8 @@ type MobileSocketWiringOptions = {
   deviceRegistry: DeviceRegistry
   // Teammates' one-bot devices; absent, none sign in.
   botShareDevices?: BotShareDeviceStore
+  // Seats of the running live session; absent, none sign in.
+  liveSeats?: LiveSeats
   e2eeKeypair: E2EEKeypair
   /** Whether a teammate's link may carry their other shares, read at each lane; absent, none may. */
   takesLanes?: () => boolean
@@ -66,7 +69,11 @@ export class MobileSocketWiring {
   private readonly lanes: RelayLinkLanes
 
   constructor(private readonly options: MobileSocketWiringOptions) {
-    this.deviceStores = { registry: options.deviceRegistry, shares: options.botShareDevices }
+    this.deviceStores = {
+      registry: options.deviceRegistry,
+      shares: options.botShareDevices,
+      live: options.liveSeats
+    }
     this.onClose = options.onClose
     this.lanes = new RelayLinkLanes({
       takesLanes: () => !this.closedWith && options.takesLanes?.() === true,
@@ -235,9 +242,9 @@ export class MobileSocketWiring {
         }
         this.authenticatedSockets.set(ws, socket)
         transport.setClientId(ws, device.deviceId)
-        // Share devices keep no registry row to update.
+        // Share devices and live seats keep no registry row to update.
         let firstPairedDevice: ReturnType<DeviceRegistry['updateLastSeenDeferred']> = null
-        if (!device.botShare) {
+        if (!device.botShare && !device.live) {
           // Do not delay e2ee_authenticated for the secure-file rewrite.
           firstPairedDevice = this.options.deviceRegistry.updateLastSeenDeferred(
             device.deviceId,

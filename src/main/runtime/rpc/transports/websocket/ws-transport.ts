@@ -31,6 +31,8 @@ export type DirectSocketSource = {
   sourceClass?: NetworkSourceClass
   offComputer?: boolean
   hasUpgradeOrigin?: boolean
+  /** Reached through a live session's listener, where only live credentials sign in. */
+  live?: true
 }
 // Each remote CLI wait holds a connection, so leave room for other clients beside a waiting fleet.
 const WEBSOCKET_TRANSPORT_MAX_CONNECTIONS = 512

@@ -34,7 +34,8 @@ export const TERMINAL_MULTIPLEX_METHODS = [
         registerBinaryStreamHandler,
         signal,
         clientId,
-        clientCapabilities
+        clientCapabilities,
+        callerScope
       } = context
       if (!sendBinary || !registerBinaryStreamHandler || !connectionId) {
         throw new Error('binary_terminal_stream_required')
@@ -49,6 +50,7 @@ export const TERMINAL_MULTIPLEX_METHODS = [
         runtime,
         connectionId,
         pairedDeviceId,
+        callerScope,
         getDesktopBridgeRequesterPeerKey: () =>
           desktopBrowserBridgeRequesterPeerKey(context, params.clientInstanceId),
         viewer: remoteTerminalViewer(clientId, clientCapabilities),

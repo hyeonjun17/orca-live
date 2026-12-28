@@ -31,6 +31,7 @@ import {
   type TerminalMultiplexConnection
 } from './terminal-multiplex-connection'
 import type { TerminalMultiplexStream, TerminalViewportClient } from './terminal-stream-types'
+import { mayDriveTerminal } from '../../../../live/live-guest-scope'
 
 function decodeViewportFrame(
   payload: TerminalStreamFrame['payload']
@@ -118,6 +119,13 @@ export function installMultiplexSlotFrames(state: TerminalMultiplexConnection): 
       if (payload?.cadence === 'focused' || payload?.cadence === 'background') {
         stream.outputBatcher.setCadence(payload.cadence)
       }
+      return
+    }
+    if (
+      (frame.opcode === TerminalStreamOpcode.Resize ||
+        frame.opcode === TerminalStreamOpcode.ClaimViewport) &&
+      !mayDriveTerminal(runtime, state.callerScope, stream.terminal)
+    ) {
       return
     }
     if (frame.opcode === TerminalStreamOpcode.Resize && stream.client) {

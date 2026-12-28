@@ -15,8 +15,10 @@ import type { RuntimeRpcStagedReplies } from './runtime-rpc-staged-replies'
 import type { SocketBinaryStreams } from './socket-binary-streams'
 import type { TeammateDevices } from './teammate-devices'
 import type { WebSocketDispatchAborts } from './web-socket-dispatch-aborts'
+import type { LiveSessionService } from '../../../live/live-session-service'
 
 type ClientSocketEventsHost = {
+  live: Pick<LiveSessionService, 'socketOpened' | 'socketClosed'>
   accountPhones: Pick<AccountPhoneSessions, 'connected'>
   teammateDevices: Pick<TeammateDevices, 'phones'>
   sourceRecorder: Pick<AuthenticatedSourceRecorder, 'note'>
@@ -46,6 +48,12 @@ export class ClientSocketEvents {
 
   ready(socket: AuthenticatedMobileSocket, firstPairedDevice: DeviceEntry | undefined): void {
     const { host } = this
+    if (socket.device.live) {
+      // A seat is no paired device: it is announced to its session and changes nothing else here.
+      host.live.socketOpened(socket.device.live)
+      host.placeUnshownTerminals()
+      return
+    }
     host.accountPhones.connected(socket)
     host.teammateDevices.phones.connected(socket)
     if (socket.transport.transport === 'direct') {
@@ -71,6 +79,9 @@ export class ClientSocketEvents {
 
   released(socket: AuthenticatedMobileSocket): void {
     const { host } = this
+    if (socket.device.live) {
+      host.live.socketClosed(socket.device.live)
+    }
     host.dispatchAborts.abortAll(socket.ws)
     host.stagedReplies.dropSocket(socket.ws)
     host.serverRelay.relay?.closePhoneConnection(socket.connectionId)

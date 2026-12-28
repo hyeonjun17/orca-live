@@ -1,0 +1,197 @@
+// One daemon, its owner and a guest on 127.0.0.1, over the real listener, encryption and admission.
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { parseLiveInvite } from '#shared/live/live-invite'
+import type { LiveInvites, LiveSessionState } from '#shared/live/live-session-contract'
+import { RemoteRuntimeSharedControlConnection } from '#shared/remote-runtime/control/remote-runtime-shared-control-connection'
+import { pairedRuntimeConnectionFromOffer } from '#shared/remote-runtime/pairing/paired-runtime-connection'
+import { parsePairingCode } from '#shared/remote-runtime/pairing/pairing'
+import type { PairingOffer } from '#shared/remote-runtime/pairing/mobile-relay-pairing-offer'
+import { OrcaRuntimeService } from '../runtime/orca-runtime'
+import { OrcaRuntimeRpcServer } from '../runtime/rpc/server/runtime-rpc'
+
+const CALL_MS = 5000
+const FORBIDDEN = { ok: false, error: { code: 'forbidden' } }
+
+let userDataPath: string
+let server: OrcaRuntimeRpcServer
+let open: RemoteRuntimeSharedControlConnection[]
+let owner: RemoteRuntimeSharedControlConnection
+let ownerPairing: PairingOffer
+
+function connect(offer: PairingOffer): RemoteRuntimeSharedControlConnection {
+  const connection = new RemoteRuntimeSharedControlConnection(
+    pairedRuntimeConnectionFromOffer(offer)
+  )
+  open.push(connection)
+  return connection
+}
+
+async function startSession(): Promise<LiveInvites> {
+  const started = await owner.request<LiveInvites>('live.start', { bind: 'loopback' }, CALL_MS)
+  if (!started.ok) {
+    throw new Error(started.error.message)
+  }
+  return started.result
+}
+
+async function follow(connection: RemoteRuntimeSharedControlConnection, name: string) {
+  const seen: { state: LiveSessionState | null } = { state: null }
+  await connection.subscribe<{ type: string; state?: LiveSessionState }>(
+    'live.subscribe',
+    { name },
+    CALL_MS,
+    {
+      onResponse: (response) => {
+        if (response.ok && response.result.state) {
+          seen.state = response.result.state
+        }
+      },
+      onError: () => {}
+    }
+  )
+  return {
+    guest: () =>
+      seen.state?.active ? seen.state.peers.find(({ role }) => role === 'guest') : undefined,
+    names: () => (seen.state?.active ? seen.state.peers.map((peer) => peer.name) : [])
+  }
+}
+
+const refusal = (connection: RemoteRuntimeSharedControlConnection): Promise<string> =>
+  connection.request('live.state', null, CALL_MS).then(
+    (response) => (response.ok ? 'admitted' : response.error.code),
+    () => 'closed'
+  )
+
+beforeEach(async () => {
+  userDataPath = mkdtempSync(join(tmpdir(), 'orca-live-loopback-'))
+  open = []
+  server = new OrcaRuntimeRpcServer({
+    runtime: new OrcaRuntimeService(),
+    userDataPath,
+    enableWebSocket: true,
+    wsPort: 0
+  })
+  await server.start()
+  const made = server.createPairingOffer({ address: '127.0.0.1', scope: 'runtime', name: 'Owner' })
+  if (!made.available) {
+    throw new Error('WebSocket pairing unavailable')
+  }
+  ownerPairing = parsePairingCode(made.pairingUrl)!
+  owner = connect(ownerPairing)
+})
+
+afterEach(async () => {
+  for (const connection of open) {
+    connection.close()
+  }
+  await server.stop()
+  rmSync(userDataPath, { recursive: true, force: true })
+})
+
+describe('live session over loopback', () => {
+  it('shows both people to each other and lets the guest work only while the owner allows it', async () => {
+    const { guestInvite } = await startSession()
+    const ownerView = await follow(owner, 'A')
+    const guest = connect(parseLiveInvite(guestInvite)!)
+    const guestView = await follow(guest, 'B')
+    await vi.waitFor(() => {
+      expect(ownerView.names()).toEqual(['A', 'B'])
+      expect(guestView.names()).toEqual(['A', 'B'])
+    })
+    expect(ownerView.guest()).toMatchObject({ connected: true, access: 'view' })
+
+    const openTab = () => guest.request('terminal.create', { worktree: 'id:none' }, CALL_MS)
+    expect(await openTab()).toMatchObject(FORBIDDEN)
+
+    await guest.request('live.requestWork', null, CALL_MS)
+    await vi.waitFor(() => expect(ownerView.guest()?.asksToWork).toBe(true))
+    await owner.request('live.setGuestAccess', { access: 'work' }, CALL_MS)
+    await vi.waitFor(() =>
+      expect(guestView.guest()).toMatchObject({ access: 'work', asksToWork: false })
+    )
+    // Admitted now: it fails on the made-up workspace instead of on permission.
+    const admitted = await openTab()
+    expect(admitted.ok).toBe(false)
+    expect(admitted).not.toMatchObject(FORBIDDEN)
+
+    await owner.request('live.setGuestAccess', { access: 'view' }, CALL_MS)
+    expect(await openTab()).toMatchObject(FORBIDDEN)
+  })
+
+  it('refuses a guest every owner power, in or out of a wrapped call', async () => {
+    const { guestInvite } = await startSession()
+    const guest = connect(parseLiveInvite(guestInvite)!)
+    await owner.request('live.setGuestAccess', { access: 'work' }, CALL_MS)
+    const calls: [string, unknown][] = [
+      ['live.setGuestAccess', { access: 'work' }],
+      ['live.invites', null],
+      ['live.stop', null],
+      ['pairing.listDevices', null],
+      ['settings.get', null],
+      ['accounts.list', null],
+      ['files.write', { worktree: 'id:none', relativePath: 'a', content: 'b' }],
+      ['terminal.send', { terminal: 'term_owner', text: 'rm -rf /' }],
+      ['agentSession.send', {}],
+      ['rpc.callInParts', { method: 'live.invites', params: null }],
+      ['no.suchMethod', null]
+    ]
+    for (const [method, params] of calls) {
+      const answer = await guest.request(method, params, CALL_MS)
+      expect(answer, method).toMatchObject({ ok: false })
+      expect(JSON.stringify(answer), method).not.toContain('orca-live://')
+    }
+    expect(
+      await guest.request('terminal.send', { terminal: 'x', text: 'y' }, CALL_MS)
+    ).toMatchObject(FORBIDDEN)
+  })
+
+  it('keeps live and pairing credentials to their own listeners', async () => {
+    const live = parseLiveInvite((await startSession()).guestInvite)!
+    const guestOnDaemonPort = connect({ ...live, endpoint: ownerPairing.endpoint })
+    const pairingOnLivePort = connect({ ...ownerPairing, endpoint: live.endpoint })
+    const guessed = connect({ ...live, deviceToken: 'f'.repeat(live.deviceToken.length) })
+    for (const connection of [guestOnDaemonPort, pairingOnLivePort, guessed]) {
+      expect(await refusal(connection)).toBe('closed')
+    }
+    expect(await refusal(connect(live))).toBe('admitted')
+  })
+
+  it('gives the owner invite the owner’s powers', async () => {
+    const { ownerInvite, guestInvite } = await startSession()
+    expect(parseLiveInvite(ownerInvite)!.deviceToken).toHaveLength(64)
+    const second = connect(parseLiveInvite(ownerInvite)!)
+    expect(await second.request('live.invites', null, CALL_MS)).toMatchObject({
+      ok: true,
+      result: { guestInvite }
+    })
+  })
+
+  it('cuts a removed guest off at once and retires its invite', async () => {
+    const old = parseLiveInvite((await startSession()).guestInvite)!
+    const guest = connect(old)
+    expect(await refusal(guest)).toBe('admitted')
+    const removed = await owner.request<LiveInvites>('live.removeGuest', null, CALL_MS)
+    expect(await refusal(guest)).toBe('closed')
+    expect(await refusal(connect(old))).toBe('closed')
+    const next = removed.ok ? parseLiveInvite(removed.result.guestInvite)! : null
+    expect(await refusal(connect(next!))).toBe('admitted')
+  })
+
+  it('closes the listener and every seat when the session stops', async () => {
+    const live = parseLiveInvite((await startSession()).guestInvite)!
+    const guest = connect(live)
+    expect(await refusal(guest)).toBe('admitted')
+    await owner.request('live.stop', null, CALL_MS)
+    expect(await refusal(guest)).toBe('closed')
+    expect(await owner.request('live.state', null, CALL_MS)).toMatchObject({
+      ok: true,
+      result: { active: false }
+    })
+    const again = parseLiveInvite((await startSession()).guestInvite)!
+    expect(again.deviceToken).not.toBe(live.deviceToken)
+    expect(await refusal(connect({ ...live, endpoint: again.endpoint }))).toBe('closed')
+  })
+})

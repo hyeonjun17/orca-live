@@ -7,6 +7,7 @@ import {
 import { isTerminalInputLockedForClient, sendTerminalStreamInput } from './terminal-input-delivery'
 import type { TerminalSubscriptionArgs } from './terminal-subscribe-types'
 import { chainPassiveDesktopResize, updateViewportForClient } from './terminal-viewport-update'
+import { mayDriveTerminal } from '../../../../live/live-guest-scope'
 
 type TerminalSubscribeBinaryControlState = {
   isClosed: () => boolean
@@ -39,7 +40,8 @@ export function registerTerminalSubscribeBinaryControlFrames(
   }
   let inputTail: Promise<unknown> = Promise.resolve()
   return registerBinaryStreamHandler(streamId, (frame) => {
-    if (controls.isClosed()) {
+    // Input, resize and claim are all this stream takes; a live guest needs the terminal for each.
+    if (controls.isClosed() || !mayDriveTerminal(runtime, args.callerScope, params.terminal)) {
       return
     }
     if (frame.opcode === TerminalStreamOpcode.Input) {
@@ -55,7 +57,11 @@ export function registerTerminalSubscribeBinaryControlFrames(
       inputTail = inputTail
         .then(() => claimTail)
         .then(async (claimed) => {
-          if (!claimed || isTerminalInputLockedForClient(runtime, ptyId, params.client)) {
+          if (
+            !claimed ||
+            !mayDriveTerminal(runtime, args.callerScope, params.terminal) ||
+            isTerminalInputLockedForClient(runtime, ptyId, params.client)
+          ) {
             return
           }
           const outcome = await sendTerminalStreamInput(runtime, {

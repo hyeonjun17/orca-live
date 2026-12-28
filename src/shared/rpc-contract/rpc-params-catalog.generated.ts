@@ -784,6 +784,12 @@ import {
 import { CreateProject } from './linear/linear-project-create-params'
 import { LinkPreviewGetParams } from './link-preview/link-preview-params'
 import {
+  LiveSetGuestAccess,
+  LiveStart,
+  LiveSubscribe,
+  LiveUnsubscribe
+} from './live/live-session-params'
+import {
   McpServerAdd,
   McpServerAgentFilesAllow,
   McpServerConnect,
@@ -2271,6 +2277,15 @@ export const RPC_PARAMS_BY_METHOD = {
   'linear.updateIssue': IssueUpdateOfLinearParams,
   'linkPreview.get': LinkPreviewGetParams,
   'linkPreview.image': LinkPreviewGetParams,
+  'live.invites': null,
+  'live.removeGuest': null,
+  'live.requestWork': null,
+  'live.setGuestAccess': LiveSetGuestAccess,
+  'live.start': LiveStart,
+  'live.state': null,
+  'live.stop': null,
+  'live.subscribe': LiveSubscribe,
+  'live.unsubscribe': LiveUnsubscribe,
   'managedRuntime.cancel': ManagedRuntimeCancelParams,
   'managedRuntime.install': ManagedRuntimeAgentParams,
   'managedRuntime.remove': ManagedRuntimeAgentParams,

@@ -23,6 +23,7 @@ import { MOBILE_RPC_METHOD_ALLOWLIST } from './runtime-rpc-mobile-method-allowli
 import { isUntaggedTrackerCall, withDefaultScopeServer } from './runtime-rpc-mobile-tracker-methods'
 import type { RuntimeRpcStagedReplies } from './runtime-rpc-staged-replies'
 import type { ShareDeviceRequests } from './share-device-requests'
+import type { LiveDeviceRequests } from '../../../live/live-device-requests'
 
 type WebSocketRequestsHost = {
   identity: Pick<HostPairingIdentity, 'deviceRegistry'>
@@ -30,6 +31,7 @@ type WebSocketRequestsHost = {
   stagedReplies: Pick<RuntimeRpcStagedReplies, 'admit'>
   serverRelay: Pick<PairedServerRelay, 'relay' | 'hostCatalog' | 'runtimeClients'>
   shareRequests: Pick<ShareDeviceRequests, 'dispatch'>
+  liveRequests: Pick<LiveDeviceRequests, 'dispatch'>
   deviceRequests: Pick<DeviceRequests, 'dispatch'>
   pairedDeviceContexts: Pick<PairedDeviceContexts, 'contextFor'>
   dispatcher: Pick<RpcDispatcher, 'ensureMethodLoaded'>
@@ -80,6 +82,19 @@ export class WebSocketRequests {
     if (requestToken && (authenticatedSocket || boundToken) && requestToken !== boundToken) {
       reply(
         JSON.stringify(this.host.buildError(request.id, 'unauthorized', 'Device token mismatch'))
+      )
+      return
+    }
+    const seat = authenticatedSocket?.device.live
+    if (authenticatedSocket && seat) {
+      await this.host.liveRequests.dispatch(
+        request,
+        rawMessage,
+        reply,
+        sendBinary,
+        ws,
+        authenticatedSocket,
+        seat
       )
       return
     }

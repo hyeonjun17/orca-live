@@ -8,6 +8,7 @@ import { initializeMultiplexStream } from './terminal-multiplex-stream-initializ
 import { publishMultiplexInitialSnapshot } from './terminal-multiplex-initial-snapshot'
 import { activateMultiplexStream } from './terminal-multiplex-live-stream'
 import type { TerminalMultiplexStream } from './terminal-stream-types'
+import { liveGuestTerminalView } from '../../../../live/live-guest-scope'
 
 export function installMultiplexSubscribeFrame(state: TerminalMultiplexConnection): void {
   state.handleSubscribeFrame = async (payload) => {
@@ -16,11 +17,9 @@ export function installMultiplexSubscribeFrame(state: TerminalMultiplexConnectio
     if (!parsed.success) {
       return
     }
-    const canonicalClient = canonicalMobileViewportClient(parsed.data.client, state.pairedDeviceId)
-    const request =
-      canonicalClient === parsed.data.client
-        ? parsed.data
-        : { ...parsed.data, client: canonicalClient }
+    const view = liveGuestTerminalView(state.runtime, state.callerScope, parsed.data)
+    const canonicalClient = canonicalMobileViewportClient(view.client, state.pairedDeviceId)
+    const request = canonicalClient === view.client ? view : { ...view, client: canonicalClient }
     const resolution = resolveMultiplexSubscribePty(state, request)
     const ptyId =
       typeof resolution === 'string' || resolution === null ? resolution : await resolution

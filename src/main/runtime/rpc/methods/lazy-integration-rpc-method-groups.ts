@@ -124,5 +124,10 @@ export const LAZY_INTEGRATION_RPC_METHOD_GROUPS = [
   prefixRpcMethodGroup(
     ['managedServer.'],
     async () => (await import('./host-management/managed-server')).MANAGED_SERVER_METHODS
+  ),
+  prefixRpcMethodGroup(
+    ['live.'],
+    async () => (await import('./live/live-session-methods')).LIVE_SESSION_METHODS,
+    { streamingNames: ['live.subscribe'] }
   )
 ] as const satisfies readonly LazyRpcMethodGroup[]

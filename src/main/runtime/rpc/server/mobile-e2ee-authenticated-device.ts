@@ -2,6 +2,7 @@ import type { DevicePrincipal } from './pairing/device-principal'
 import type { BotShareGrant } from './pairing/bot-share-device-store'
 import type { TeammateViewAuth } from '../../../../shared/remote-runtime/pairing/teammate-view-auth'
 import type { DeviceEntry } from './pairing/device-entry'
+import type { LiveSeat } from '../../../live/live-tokens'
 
 export type E2EEAuthenticatedDevice = DevicePrincipal & {
   pairingReach?: DeviceEntry['pairingReach']
@@ -13,4 +14,6 @@ export type E2EEAuthenticatedDevice = DevicePrincipal & {
   teammateView?: TeammateViewAuth
   // A phone paired through another computer: it never names a teammate's workspace.
   parentDeviceId?: string
+  // A live session's seat: held to that session alone, never to the device registry.
+  live?: LiveSeat
 }
