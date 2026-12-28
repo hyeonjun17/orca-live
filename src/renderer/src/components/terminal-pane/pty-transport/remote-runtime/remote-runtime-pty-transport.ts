@@ -2900,6 +2900,7 @@ export function createRemoteRuntimePtyTransport(
     },
 
     isHoldingInput: shouldHoldInput,
+    capturePendingInputTarget: () => recoveryInputHold.capturePreBindTarget(holdEndpoint),
 
     hasUndeliveredInput() {
       return (

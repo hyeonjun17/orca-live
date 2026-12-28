@@ -19,6 +19,7 @@ export type TerminalImeCompositionSessionDetail = {
 
 type CapturedCompositionSession = {
   ptyId: string | null
+  pendingTargetIsCurrent?: () => boolean
   origin: TerminalImeCompositionOrigin | null
 }
 
@@ -105,7 +106,7 @@ export function readTerminalImeCompositionSessionDetail(
 export function installTerminalImeCompositionRoute(args: {
   terminalElement: HTMLElement | null | undefined
   terminal: Pick<Terminal, 'input' | 'buffer'>
-  capturedTransport: Pick<PtyTransport, 'getPtyId'>
+  capturedTransport: Pick<PtyTransport, 'getPtyId' | 'capturePendingInputTarget'>
   getCurrentTransport: () => Pick<PtyTransport, 'getPtyId'> | undefined
 }): IDisposable {
   const terminalElement = args.terminalElement
@@ -139,8 +140,11 @@ export function installTerminalImeCompositionRoute(args: {
       addPendingCompositionSession(terminalElement, detail.id)
     }
     latestSessionId = Math.max(latestSessionId, detail.id)
+    const ptyId = args.capturedTransport.getPtyId()
     sessions.set(detail.id, {
-      ptyId: args.capturedTransport.getPtyId(),
+      ptyId,
+      pendingTargetIsCurrent:
+        ptyId === null ? args.capturedTransport.capturePendingInputTarget?.() : undefined,
       origin:
         tracksRecomposition && !textareaStale
           ? captureTerminalImeCompositionOrigin(event.target)
@@ -183,9 +187,10 @@ export function installTerminalImeCompositionRoute(args: {
       disposed ||
       detail.dataPendingReconciliation ||
       !data ||
-      captured.ptyId === null ||
       args.getCurrentTransport() !== args.capturedTransport ||
-      args.capturedTransport.getPtyId() !== captured.ptyId
+      (captured.ptyId === null
+        ? !captured.pendingTargetIsCurrent?.()
+        : args.capturedTransport.getPtyId() !== captured.ptyId)
     ) {
       return
     }

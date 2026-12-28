@@ -24,6 +24,8 @@ type HeldInput = {
   buffer: PtyPreconnectInputBuffer
   /** Typed before the pane bound a terminal; settles when the connect that expects it ends. */
   beforeBind: boolean
+  /** An IME can finish after this buffer has already drained. */
+  releasedTo?: RemoteRuntimeInputEndpoint
   /** A person's keys were held, not only terminal replies, so dropping them is worth telling. */
   typed: boolean
 }
@@ -39,6 +41,7 @@ export type RemoteRuntimeRecoveryInputHold = {
   isHolding: () => boolean
   hasPendingInput: () => boolean
   isHoldingBeforeBind: () => boolean
+  capturePreBindTarget: (current: () => HeldEndpoint) => (() => boolean) | undefined
   enqueue: (endpoint: HeldEndpoint, data: string, inputKind: TerminalInputKind) => boolean
   enqueueAccepted: (
     endpoint: HeldEndpoint,
@@ -142,6 +145,22 @@ export function createRemoteRuntimeRecoveryInputHold(
     isHolding: () => held?.buffer.isBuffering() === true,
     hasPendingInput: () => held?.buffer.hasPendingInput() === true,
     isHoldingBeforeBind: () => held?.beforeBind === true && held.buffer.isBuffering(),
+    capturePreBindTarget(current) {
+      const target = held
+      if (!target?.beforeBind || !target.buffer.isBuffering()) {
+        return
+      }
+      return () => {
+        if (held === target && target.beforeBind && target.buffer.isBuffering()) {
+          return true
+        }
+        const expected = target.releasedTo ?? (held === target ? target.endpoint : null)
+        const bound = current()
+        return (
+          expected !== null && bound !== null && isSameRemoteRuntimeInputEndpoint(expected, bound)
+        )
+      }
+    },
     enqueue: (endpoint, data, inputKind) =>
       bufferFor(endpoint, inputKind).enqueue(data, 'ordinary', inputKind),
     enqueueAccepted: (endpoint, data, inputKind, acceptedOptions) =>
@@ -209,6 +228,7 @@ export function createRemoteRuntimeRecoveryInputHold(
         }
         return
       }
+      current.releasedTo = bound
       const done = current.buffer
         .flush({
           ...writer,

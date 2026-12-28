@@ -291,6 +291,8 @@ export type PtyTransport = {
   hasUndeliveredInput?: () => boolean
   /** Input sent now is held and delivered to this pane's terminal once it connects. */
   isHoldingInput?: () => boolean
+  /** Whether a composition begun before binding still belongs to this pane's input destination. */
+  capturePendingInputTarget?: () => (() => boolean) | undefined
   /** The user dismissed the error surface; the next occurrence of the same message must surface again. */
   notifyErrorSurfaceDismissed?: () => void
   getPtyId: () => string | null

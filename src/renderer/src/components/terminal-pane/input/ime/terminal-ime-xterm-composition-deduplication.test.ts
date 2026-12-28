@@ -1,6 +1,11 @@
 // @vitest-environment happy-dom
 import { Terminal } from '@xterm/xterm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  createRemoteRuntimeRecoveryInputHold,
+  type RemoteRuntimeInputEndpoint
+} from '../../pty-transport/remote-runtime/input/remote-runtime-recovery-input-hold'
+import { installTerminalImeCompositionRoute } from './terminal-ime-composition-route'
 
 function nextEventLoop(): Promise<void> {
   return new Promise((resolve) => window.setTimeout(resolve, 0))
@@ -180,6 +185,55 @@ describe('xterm IME composition de-duplication', () => {
     expect(emitted.join('')).toBe('가가\r')
     terminal.dispose()
   })
+
+  it.each([
+    ['before binding', null, null, '한글'],
+    ['across binding', 'original', 'process-1', '한글'],
+    ['across replacement', 'replacement', 'process-1', '글'],
+    ['after a respawn', 'original', 'process-2', '글']
+  ] as const)(
+    'sends a Hangul commit only to its original input target (%s)',
+    async (_when, handle, incarnationId, expected) => {
+      const { emitted, terminal, textarea } = openTerminal()
+      const hold = createRemoteRuntimeRecoveryInputHold()
+      const opening = hold.expect({ handle: 'original', incarnationId: null })
+      let bound: RemoteRuntimeInputEndpoint | null = null
+      const transport = {
+        getPtyId: () => bound?.handle ?? null,
+        capturePendingInputTarget: () => hold.capturePreBindTarget(() => bound)
+      }
+      const route = installTerminalImeCompositionRoute({
+        terminalElement: terminal.element,
+        terminal,
+        capturedTransport: transport,
+        getCurrentTransport: () => transport
+      })
+      startComposition(textarea, '한')
+      if (handle) {
+        hold.settleExpectation(opening, true)
+        await hold.release(
+          { handle, incarnationId: 'process-1' },
+          {
+            isCurrent: () => true,
+            sendInput: () => true,
+            sendInputImmediate: () => true,
+            sendInputAccepted: async () => true
+          }
+        )?.done
+        bound = { handle, incarnationId }
+      }
+      dispatchCompositionEvent(textarea, 'compositionend', '한')
+      textarea.setSelectionRange(1, 1)
+      dispatchCompositionEvent(textarea, 'compositionstart')
+      updateObservedIbusComposition(textarea, '한', '글')
+      dispatchCompositionEvent(textarea, 'compositionend', '글')
+      await nextEventLoop()
+
+      route.dispose()
+      terminal.dispose()
+      expect(emitted.join('')).toBe(expected)
+    }
+  )
 
   it('does not emit deferred composition data after disposal', async () => {
     const { emitted, terminal, textarea } = openTerminal()
