@@ -28,6 +28,7 @@ import { getPlatformManifestName, requestReleaseHead } from '../releases/updater
 import { getGenericUpdateFeedOptions } from '../updater-generic-feed-options'
 import type { UpdateCheckResults } from './update-check-results'
 import type { UpdateCheckRun } from './update-check-run'
+import { APP_FLAVOR } from '#shared/live/app-flavor'
 
 function profileStateRollbackError(targetVersion: string): UpdaterCodedError | null {
   return predatesSqliteProfileStorage(app.getVersion(), targetVersion)
@@ -116,7 +117,7 @@ export class ChosenBuildChecks {
   /** Pin any published channel/tag, including deliberate downgrades that keep the daemon protocol. */
   async checkPinnedBuild(channel: ReleaseChannel, tag: string): Promise<void> {
     const { feed, available, check, status, results, nudges } = this.updater
-    if (!app.isPackaged) {
+    if (!app.isPackaged || !APP_FLAVOR.updatesFromUpstream) {
       status.send({ state: 'not-available', userInitiated: true })
       return
     }

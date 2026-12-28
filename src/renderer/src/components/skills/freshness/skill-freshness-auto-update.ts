@@ -19,6 +19,7 @@ import {
   reportUncertainOutcome
 } from '@/lib/skills/presentation/skill-update-backup-warnings'
 import { getSkillUpdateRun, runAutomaticSkillUpdate } from './skill-update-run-store'
+import { APP_FLAVOR } from '#shared/live/app-flavor'
 
 // Why per skill and observed bytes: a failed or raced update re-plans identically and must fall back to the nudge, without blocking other skills.
 type AttemptState = 'running' | 'settled'
@@ -62,7 +63,8 @@ export function autoUpdateUnmodifiedSkills(
   plan: BundledSkillPlan
 ): ReadonlySet<string> {
   const owned = new Set<string>()
-  if (plan.scope !== 'global') {
+  // Global skill folders are shared with the installed Orca, which keeps them current.
+  if (plan.scope !== 'global' || !APP_FLAVOR.ownsSharedFiles) {
     return owned
   }
   const targetKey = bundledSkillTargetKey(target)

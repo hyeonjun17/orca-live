@@ -26,6 +26,7 @@ import {
   readPersistedHttp1CompatibilityMode
 } from './network-compatibility/http1-compatibility-profile-state'
 import { declineBackgroundClientCertificates } from './network-compatibility/background-client-certificate-guard'
+import { APP_FLAVOR } from '#shared/live/app-flavor'
 
 const DEV_PARENT_SHUTDOWN_GRACE_MS = 3000
 const HTTP1_COMPATIBILITY_ENV_VAR = 'ORCA_DISABLE_HTTP2'
@@ -225,6 +226,9 @@ export function configureDevUserDataPath(isDev: boolean): void {
   }
 
   if (!isDev) {
+    if (!APP_FLAVOR.ownsSharedFiles) {
+      app.setPath('userData', join(app.getPath('appData'), APP_FLAVOR.userDataDir))
+    }
     return
   }
   const overrideUserDataPath = process.env.ORCA_DEV_USER_DATA_PATH
@@ -234,7 +238,7 @@ export function configureDevUserDataPath(isDev: boolean): void {
     return
   }
   // Why: launches that bypass the dev runner still need a dev-only path, or they overwrite the packaged app's runtime pointer under userData and break the orca CLI.
-  app.setPath('userData', join(app.getPath('appData'), 'orca-dev'))
+  app.setPath('userData', join(app.getPath('appData'), APP_FLAVOR.devUserDataDir))
 }
 
 function areSameE2EHomePath(left: string, right: string): boolean {

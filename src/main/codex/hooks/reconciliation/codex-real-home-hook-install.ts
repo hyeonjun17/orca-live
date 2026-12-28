@@ -58,6 +58,7 @@ import {
   normalizeCodexHookTrustLookupKey as normalizeHookTrustKeyForLookup,
   parseCodexTrustKey as parseTrustKey
 } from '../../trust/identity/codex-trust-identity'
+import { mayWriteAgentConfig } from '../../../live/shared-agent-files'
 
 type ReconcileArgs = {
   /** Null uses existing or locally computed hashes until Codex answers. */
@@ -82,6 +83,9 @@ export async function reconcileCodexHookEntriesInHome(
   args: ReconcileArgs,
   options: { pristineBackup: boolean } = { pristineBackup: false }
 ): Promise<AgentHookInstallStatus | void> {
+  if (!mayWriteAgentConfig(home.tomlPath)) {
+    return
+  }
   try {
     return await runExclusivelyForCodexTrustConfig(home.tomlPath, async () => {
       if (!args.isEnabled()) {
@@ -283,6 +287,9 @@ export async function removeRealHomeCodexHookForOptOut(
   codexHashes: readonly CodexHookHashes[],
   home: CodexHookHome = getRealHomeCodexHookHome()
 ): Promise<'removed' | 'unavailable' | AgentHookInstallStatus> {
+  if (!mayWriteAgentConfig(home.tomlPath)) {
+    return 'removed'
+  }
   try {
     return await runExclusivelyForCodexTrustConfig(home.tomlPath, async () => {
       invalidateSettledCodexHookHome(home.tomlPath)

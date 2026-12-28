@@ -30,6 +30,7 @@ import {
 import { runExclusivelyForCodexTrustConfig } from '../../trust/toml/codex-trust-config-mutation-queue'
 import { getRealHomeHookKeySourcePaths } from './codex-real-home-hooks-json'
 import { mutateRealHomeHooksPreservingUserTrust } from '../../trust/hooks/codex-user-hook-trust-moves'
+import { APP_FLAVOR } from '#shared/live/app-flavor'
 
 const LEGACY_ORCA_PROFILE_NAME = 'orca-agent-status'
 const LEGACY_ORCA_PROFILE_BLOCK_START = '# BEGIN ORCA AGENT STATUS HOOKS'
@@ -40,6 +41,9 @@ export function getLegacyCodexProfileTomlPath(): string {
 }
 
 export function cleanupLegacySystemManagedHooks(): Promise<void> {
+  if (!APP_FLAVOR.ownsSharedFiles) {
+    return Promise.resolve()
+  }
   // Serialize with reconciliation: both write real-home hooks and trust.
   return runExclusivelyForCodexTrustConfig(
     getSystemCodexConfigTomlPath(),
@@ -168,6 +172,9 @@ function cleanupLegacyCodexProfileHooks(): void {
 }
 
 export async function cleanupLegacyManagedHookRepresentations(): Promise<boolean> {
+  if (!APP_FLAVOR.ownsSharedFiles) {
+    return true
+  }
   try {
     await cleanupLegacySystemManagedHooks()
     cleanupLegacyCodexProfileHooks()

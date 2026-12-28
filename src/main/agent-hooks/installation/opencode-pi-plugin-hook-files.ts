@@ -34,6 +34,7 @@ import {
   type PluginHookAgent,
   type PluginHookLocations
 } from './plugin-hook-directories'
+import { APP_FLAVOR } from '#shared/live/app-flavor'
 
 /** OpenCode and Pi load Orca's status code as plugin files, outside the hook registry. */
 export type { PluginHookAgent }
@@ -212,6 +213,9 @@ async function removeFile(path: string): Promise<void> {
 export async function removePluginHookFiles(
   options: PluginHookLocations & { agents?: readonly string[] } = {}
 ): Promise<PluginHookRemoval[]> {
+  if (!APP_FLAVOR.ownsSharedFiles) {
+    return []
+  }
   const allowed = options.agents ? new Set(options.agents) : null
   const found = (await findPluginHookFiles(options)).filter(
     (entry) => allowed === null || allowed.has(entry.agent)

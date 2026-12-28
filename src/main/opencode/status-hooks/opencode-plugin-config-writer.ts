@@ -14,6 +14,7 @@ import {
 } from '#shared/agent-launch/plugins/opencode/opencode-tui-plugin-install'
 import { OPENCODE_MARKER } from '../../agent-hooks/installation/opencode-pi-plugin-hook-files'
 import { hasManagedOpenCodeAccounts } from '../accounts/opencode-managed-account-data-dirs'
+import { mayWriteAgentConfig } from '../../live/shared-agent-files'
 
 // OpenCode 1.3.11 and newer 1.x write exactly this into a config folder right before the npm install there.
 // Older text can belong to a version that has no TUI plugins to report instead.
@@ -59,6 +60,9 @@ export function writeOpenCodePluginConfig(options: {
   managed?: ManagedPlugin
 }): void {
   const { configDir, ownership, managed } = options
+  if (ownership === 'canonical' && !mayWriteAgentConfig(configDir)) {
+    return
+  }
   const pluginsDir = join(configDir, 'plugins')
   const source = options.getSource()
   if (options.tuiOnlyDirectory) {

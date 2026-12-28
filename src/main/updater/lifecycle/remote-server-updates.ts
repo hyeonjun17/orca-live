@@ -19,6 +19,7 @@ import type { TeamUpdateRules } from './team-update-rules'
 import type { UpdateDownloads } from './update-downloads'
 import type { UpdateStatusPublisher } from './update-status-publisher'
 import type { UpdaterSettings } from './updater-settings'
+import { APP_FLAVOR } from '#shared/live/app-flavor'
 
 /** Lets a paired client check, download and install this server's update. */
 export class RemoteServerUpdates {
@@ -39,7 +40,7 @@ export class RemoteServerUpdates {
 
   support(): RemoteServerUpdateSupport {
     const { settings, installs, isUpdaterReady } = this.updater
-    if (!app.isPackaged) {
+    if (!app.isPackaged || !APP_FLAVOR.updatesFromUpstream) {
       return {
         installMode: settings.installMode,
         automatic: false,

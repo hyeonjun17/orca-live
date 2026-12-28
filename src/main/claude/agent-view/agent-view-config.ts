@@ -15,6 +15,7 @@ import {
 } from './agent-view-binding-plan'
 import { refreshClaudeAgentView } from './agent-view-install'
 import { serializeClaudeAgentViewConfig } from './agent-view-config-lock'
+import { mayWriteAgentConfig } from '../../live/shared-agent-files'
 
 async function readOptional(path: string): Promise<string | null> {
   try {
@@ -31,6 +32,9 @@ export async function reconcileClaudeAgentViewConfig(
   configPath: string,
   enabled: boolean
 ): Promise<void> {
+  if (!mayWriteAgentConfig(configPath)) {
+    return
+  }
   await refreshClaudeAgentView(configPath)
   await serializeClaudeAgentViewConfig(configPath, async () => {
     const configDir = dirname(configPath)

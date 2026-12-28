@@ -2,6 +2,7 @@ import { access, readdir, readFile } from 'node:fs/promises'
 import { basename, dirname, join, posix, win32 } from 'node:path'
 import { windowsRegisteredInstallDirectories } from '../windows/windows-registered-install-directories'
 import type { OrcaUninstallInstallKind } from '../../shared/uninstall/orca-uninstall-types'
+import { APP_FLAVOR } from '#shared/live/app-flavor'
 
 export type OrcaInstallIdentity = {
   installKind: OrcaUninstallInstallKind
@@ -25,9 +26,10 @@ export type OrcaInstallIdentityInput = {
 }
 
 // Every channel (stable, RC, dev builds) ships this bundle id; see config/electron-builder.config.cjs.
-const ORCA_BUNDLE_ID = 'com.stablyai.orca'
-// Cask tokens from Casks/orca.rb and Casks/orca@rc.rb.
-const ORCA_CASKS = ['orca', 'orca@rc']
+const ORCA_BUNDLE_ID = APP_FLAVOR.appId
+// Cask tokens from Casks/orca.rb and Casks/orca@rc.rb. Orca Live has none, and naming these would
+// remove the installed Orca instead.
+const ORCA_CASKS = APP_FLAVOR.ownsSharedFiles ? ['orca', 'orca@rc'] : []
 const CASKROOMS = ['/opt/homebrew/Caskroom', '/usr/local/Caskroom']
 const LINUX_PACKAGE_NAME = 'orca-ide'
 const LINUX_PACKAGE_EXECUTABLE = '/opt/Orca/orca-ide'

@@ -4,11 +4,15 @@ import { prepareAppImageCopyForServe } from '../../cli/appimage/appimage-serve-p
 import { CliInstaller } from '../../cli/cli-installer'
 import { installLinuxBareOrcaDispatcher } from '../../cli/launchers/linux-bare-orca-dispatcher'
 import { errorMessage } from '#shared/errors/error-message'
+import { APP_FLAVOR } from '#shared/live/app-flavor'
 
 /** Headless serve has no renderer to run the normal cli:install flow, so it registers here. */
 export async function registerCliForHeadlessServe(): Promise<void> {
   // Windows registry PATH installation cannot fix this server's existing child environments.
-  if (process.platform !== 'darwin' && process.platform !== 'linux') {
+  if (
+    !APP_FLAVOR.ownsSharedFiles ||
+    (process.platform !== 'darwin' && process.platform !== 'linux')
+  ) {
     return
   }
   const runtimeIdentity = process.platform === 'linux' ? openAppImageRuntimeIdentity() : null

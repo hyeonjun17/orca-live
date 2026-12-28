@@ -34,6 +34,7 @@ import { kiroHookService } from '../../kiro/hook-service'
 import { museHookService } from '../../muse/hook-service'
 import { openClaudeHookService } from '../../openclaude/hook-service'
 import { zcodeHookService } from '../../zcode/hook-service'
+import { mayWriteAgentConfig } from '../../live/shared-agent-files'
 
 export type ManagedAgentHookInstallOptions = {
   userInitiated?: boolean
@@ -195,7 +196,9 @@ export const MANAGED_AGENT_HOOK_STATUS_READERS: readonly ManagedAgentHookStatusR
 ]
 
 export function ensureMuseManagedHooksForConfigHome(configHome: string): AgentHookInstallStatus {
-  return museHookService.ensureInstalledForConfigHome(configHome)
+  return mayWriteAgentConfig(configHome)
+    ? museHookService.ensureInstalledForConfigHome(configHome)
+    : museHookService.getStatus()
 }
 
 export function selectedInstallers(options: {

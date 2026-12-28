@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto'
 import path from 'node:path'
 import type { AppIdentity } from '../../../shared/app-lifecycle/identity/app-identity'
+import { APP_FLAVOR } from '#shared/live/app-flavor'
 
-const BASE_APP_NAME = 'Orca'
-const BASE_APP_USER_MODEL_ID = 'com.stablyai.orca'
+const BASE_APP_NAME = APP_FLAVOR.appName
+const BASE_APP_USER_MODEL_ID = APP_FLAVOR.appId
 const MAX_LABEL_LENGTH = 80
 
 export type DevInstanceIdentity = AppIdentity & {
@@ -14,7 +15,8 @@ export type DevInstanceIdentity = AppIdentity & {
 
 /** Electron fixes the Keychain service before ready. Rename dev only; packaged forks must retain their CFBundleName-derived encryption keys. */
 export function shouldApplyPreReadyAppName(identity: Pick<AppIdentity, 'isDev'>): boolean {
-  return identity.isDev
+  // Orca Live has no keys under the upstream name to keep.
+  return identity.isDev || !APP_FLAVOR.ownsSharedFiles
 }
 
 function cleanEnvValue(value: string | undefined): string | null {

@@ -15,6 +15,7 @@ import type { UpdateCheckResults } from './update-check-results'
 import type { UpdateCheckRun } from './update-check-run'
 import { dailyCheckDelayMs, type UpdateCheckSchedule } from './update-check-schedule'
 import type { UpdateChecks } from './update-checks'
+import { APP_FLAVOR } from '#shared/live/app-flavor'
 
 /** What makes Orca check by itself: the daily timer, wake and focus, nudges and policy changes. */
 export class UpdateCheckMonitors {
@@ -37,7 +38,7 @@ export class UpdateCheckMonitors {
 
   private async checkForNudge(): Promise<void> {
     const { settings, status, checks, nudges } = this.updater
-    if (!app.isPackaged) {
+    if (!app.isPackaged || !APP_FLAVOR.updatesFromUpstream) {
       return
     }
     if (this.nudgeCheckInFlight) {

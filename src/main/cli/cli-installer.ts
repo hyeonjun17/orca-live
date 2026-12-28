@@ -18,6 +18,7 @@ import { LegacyLinuxCommand } from './installation/legacy-linux-command'
 import { buildWindowsForwarder } from './launchers/cli-dev-launcher'
 import { resolveCliLauncherPath } from './launchers/cli-launcher-path'
 import { removeLinuxBareOrcaDispatcher } from './launchers/linux-bare-orca-dispatcher'
+import { APP_FLAVOR } from '#shared/live/app-flavor'
 
 /** Registers the terminal command for this Orca, reports its state, and removes it. */
 export class CliInstaller {
@@ -53,7 +54,8 @@ export class CliInstaller {
   }
 
   async getStatus(): Promise<CliInstallStatus> {
-    const defaultSpec = this.location.resolveInstallSpec()
+    // The user's `orca` command stays the installed Orca's.
+    const defaultSpec = APP_FLAVOR.ownsSharedFiles ? this.location.resolveInstallSpec() : null
     if (!defaultSpec) {
       return {
         platform: this.environment.platform,
@@ -185,6 +187,9 @@ export class CliInstaller {
   }
 
   private async removeUnlocked(): Promise<CliInstallStatus> {
+    if (!APP_FLAVOR.ownsSharedFiles) {
+      return this.getStatus()
+    }
     await this.removeLinuxBareOrcaDispatcher()
     const status = await this.getStatus()
     if (!status.supported || !status.commandPath || !status.launcherPath || !status.installMethod) {

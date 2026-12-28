@@ -18,6 +18,7 @@ import type { UpdateCheckFailures } from './update-check-failures'
 import type { UpdateCheckResults } from './update-check-results'
 import type { UpdateCheckRun } from './update-check-run'
 import type { UpdateCheckSchedule } from './update-check-schedule'
+import { APP_FLAVOR } from '#shared/live/app-flavor'
 
 function optionsForVariant(variant: UpdateCheckVariant): UpdateCheckOptions {
   switch (variant) {
@@ -89,7 +90,7 @@ export class UpdateChecks {
     if (!feed.isRoutine && !teamRules.hold(status.pendingInstallVersion(), false)) {
       return false
     }
-    if (!app.isPackaged) {
+    if (!app.isPackaged || !APP_FLAVOR.updatesFromUpstream) {
       status.send({ state: 'not-available' })
       return false
     }
@@ -164,7 +165,7 @@ export class UpdateChecks {
     ) {
       return
     }
-    if (!app.isPackaged) {
+    if (!app.isPackaged || !APP_FLAVOR.updatesFromUpstream) {
       status.send({ state: 'not-available', userInitiated: true })
       return
     }
