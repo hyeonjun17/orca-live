@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto'
 import { dirname, join, win32 } from 'node:path'
 import { isPositiveSafeInteger } from '../../validation/positive-safe-integer'
-import { APP_FLAVOR } from '#shared/live/app-flavor'
+import { APP_FLAVOR } from '../../live/app-flavor'
 
 /** launchd label prefix `orca serve service install` writes; only those supervisors register. */
 export const SERVE_LAUNCHD_LABEL_PREFIX = `${APP_FLAVOR.appId}.serve`

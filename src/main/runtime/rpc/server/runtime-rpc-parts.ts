@@ -82,7 +82,9 @@ export function createRuntimeRpcParts({
   const live = createLiveSessionService(runtime, {
     identity: () => identity,
     admission,
-    sockets: () => sockets
+    sockets: () => sockets,
+    // A server on any free port shares its computer with others like it, as parallel tests do.
+    anyPort: wsPort === 0
   })
   const sockets: ClientSockets = new ClientSockets({
     admission,

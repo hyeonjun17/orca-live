@@ -18,7 +18,7 @@ export class LiveListener {
       admission: Pick<ClientAdmission, 'guardSources'>
       sockets: Pick<ClientSockets, 'ensureWiring'>
     },
-    private readonly port = LIVE_PORT
+    private readonly port: number
   ) {}
 
   async start(bindHost: string): Promise<{ endpoint: string }> {

@@ -5,7 +5,7 @@ import type { OrcadMigrationSourceCutoverPhase } from '../../orcad-migration/orc
 import type { OrcadDaemonRetirementVerdict } from './orcad-stop-request'
 import type { SshManagedServerLinkedProject } from '../ssh/ssh-types'
 import type { OrcadStaleLockEvidence } from './orcad-stale-lock-reclaim'
-import { APP_FLAVOR } from '#shared/live/app-flavor'
+import { APP_FLAVOR } from '../../live/app-flavor'
 
 export const ORCAD_MANAGED_REMOTE_PORT = APP_FLAVOR.wsPort
 

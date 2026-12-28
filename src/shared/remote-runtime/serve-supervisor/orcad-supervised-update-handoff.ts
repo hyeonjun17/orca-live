@@ -1,7 +1,7 @@
 /** Files the standalone server and its `orca serve --supervise` parent exchange across a cutover. */
 import { join } from 'node:path'
 import type { OrcadHealth } from '../orcad-distribution/orcad-health-types'
-import { APP_FLAVOR } from '#shared/live/app-flavor'
+import { APP_FLAVOR } from '../../live/app-flavor'
 
 export const ORCAD_REMOTE_DIRNAME = APP_FLAVOR.remoteInstallDir
 export const ORCAD_PENDING_ACTIVATION_FILENAME = 'orcad-pending-activation.json'

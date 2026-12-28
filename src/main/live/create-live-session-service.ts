@@ -1,7 +1,7 @@
 import type { ClientAdmission } from '../runtime/rpc/server/client-admission'
 import type { ClientSockets } from '../runtime/rpc/server/client-sockets'
 import type { HostPairingIdentity } from '../runtime/rpc/server/pairing/host-pairing-identity'
-import { LiveListener } from './live-listener'
+import { LIVE_PORT, LiveListener } from './live-listener'
 import { registerLiveSessionService } from './live-service-registry'
 import { LiveSessionService } from './live-session-service'
 import { findTailscaleIPv4 } from './tailscale-address'
@@ -10,12 +10,13 @@ type LiveServerParts = {
   identity: () => HostPairingIdentity
   admission: Pick<ClientAdmission, 'guardSources'>
   sockets: () => ClientSockets
+  anyPort: boolean
 }
 
 /** Joins the live session to the RPC server that carries it. The getters break the parts' cycle. */
 export function createLiveSessionService(
   runtime: object,
-  { identity, admission, sockets }: LiveServerParts
+  { identity, admission, sockets, anyPort }: LiveServerParts
 ): LiveSessionService {
   let listener: LiveListener | null = null
   const service: LiveSessionService = new LiveSessionService({
@@ -24,7 +25,10 @@ export function createLiveSessionService(
       return publicKeyB64 ? { publicKeyB64, ...(hostDescriptor ? { hostDescriptor } : {}) } : null
     },
     listen: async (host) => {
-      const opened = new LiveListener({ identity: identity(), admission, sockets: sockets() })
+      const opened = new LiveListener(
+        { identity: identity(), admission, sockets: sockets() },
+        anyPort ? 0 : LIVE_PORT
+      )
       const serving = await opened.start(host)
       listener = opened
       return serving

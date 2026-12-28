@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it } from 'vitest'
+import { encodeLiveInvite, parseLiveInvite } from '#shared/live/live-invite'
 import type { LiveInvites } from '#shared/live/live-session-contract'
 import { listEnvironments } from '#shared/remote-runtime/host-store/runtime-environment-store'
 import { verifyAndAddRuntimeEnvironmentFromPairingCode } from '../runtime/environments/pairing/runtime-environment-pairing-verification'
@@ -47,7 +48,10 @@ it('joins by invite, renews the same entry for a later session, and refuses an e
 
   await liveSessionServiceOf(runtime)!.stop()
   const second = await start()
-  expect(await accept(first.guestInvite)).toMatchObject({ ok: false, kind: 'access-link-invalid' })
+  // The ended session's credential, at the address the new one answers on.
+  const { deviceToken } = parseLiveInvite(first.guestInvite)!
+  const ended = encodeLiveInvite({ ...parseLiveInvite(second.guestInvite)!, deviceToken })
+  expect(await accept(ended)).toMatchObject({ ok: false, kind: 'access-link-invalid' })
   expect(await accept(second.guestInvite)).toMatchObject({ ok: true, updatedExisting: true })
   expect((await listEnvironments(guestData)).map(({ id }) => id)).toEqual([joined!.id])
   expect(await accept('https://example.com')).toMatchObject({ ok: false })

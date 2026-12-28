@@ -1,5 +1,5 @@
 import { win32 } from 'node:path'
-import { APP_FLAVOR } from '#shared/live/app-flavor'
+import { APP_FLAVOR } from '../live/app-flavor'
 
 export function isOrcaDevProfile(env: NodeJS.ProcessEnv): boolean {
   const path = env.ORCA_USER_DATA_PATH

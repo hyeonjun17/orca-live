@@ -8,7 +8,7 @@ import {
 } from '#shared/remote-runtime/bootstrap/runtime-bootstrap'
 import { runtimeAccessDeniedError } from '../connection/runtime-access-denied'
 import { RuntimeClientError } from '../connection/types'
-import { APP_FLAVOR } from '#shared/live/app-flavor'
+import { APP_FLAVOR } from '../../../shared/live/app-flavor'
 
 export function readMetadata(userDataPath: string): RuntimeMetadata {
   const metadataPath = getRuntimeMetadataPath(userDataPath)

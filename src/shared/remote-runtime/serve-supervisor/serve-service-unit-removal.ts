@@ -4,7 +4,7 @@ import { runProcess } from '@orca/process-host'
 import { SERVE_LAUNCHD_LABEL_PREFIX } from './serve-bundle-coordination'
 import { resolveSystemdServeUnitDirectory } from './systemd-serve-unit-directory'
 import { errorMessage } from '../../errors/error-message'
-import { APP_FLAVOR } from '#shared/live/app-flavor'
+import { APP_FLAVOR } from '../../live/app-flavor'
 
 const SYSTEMD_UNIT = new RegExp(`^${APP_FLAVOR.serviceName}(-[0-9a-f]{8})?\\.service$`)
 
