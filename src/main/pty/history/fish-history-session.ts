@@ -2,13 +2,16 @@ import { lstatSync, rmSync } from 'node:fs'
 import { readdir } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { isAbsolute, join } from 'node:path'
+import { APP_FLAVOR } from '#shared/live/app-flavor'
 
 // Fish ignores HISTFILE; isolate with fish_history names in its own data directory.
 // Redirecting XDG_DATA_HOME would also move every other tool’s data.
-const SESSION_PREFIX = 'orca_'
-const SAFE_SESSION_NAME = /^orca_(?:relay_)?[0-9a-f]{1,64}$/
+const SESSION_PREFIX = APP_FLAVOR.fishHistoryPrefix
+const SAFE_SESSION_NAME = new RegExp(`^${SESSION_PREFIX}(?:relay_)?[0-9a-f]{1,64}$`)
+// Started from an installed Orca's terminal, this app inherits that one's name too.
+const INHERITED_SESSION_NAME = /^orca(?:live)?_(?:relay_)?[0-9a-f]{1,64}$/
 /** Exclude relay names: desktop live-workspace sets do not describe remote clients’ history. */
-const ORCA_HISTORY_FILE = /^orca_([0-9a-f]{1,64})_history$/
+const ORCA_HISTORY_FILE = new RegExp(`^${SESSION_PREFIX}([0-9a-f]{1,64})_history$`)
 
 export function isSafeFishHistorySession(session: unknown): session is string {
   return typeof session === 'string' && SAFE_SESSION_NAME.test(session)
@@ -16,7 +19,7 @@ export function isSafeFishHistorySession(session: unknown): session is string {
 
 /** Clear inherited Orca session names so nested apps cannot write into the launching workspace’s history. */
 export function dropInheritedOrcaFishHistory(env: Record<string, string | undefined>): void {
-  if (isSafeFishHistorySession(env.fish_history)) {
+  if (env.fish_history !== undefined && INHERITED_SESSION_NAME.test(env.fish_history)) {
     delete env.fish_history
   }
 }

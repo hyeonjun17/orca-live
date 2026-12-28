@@ -39,6 +39,7 @@ import {
   clearSshHostPlatformWindowsShellEvidence,
   rememberSshHostPlatform
 } from '../../ssh/remote-host/ssh-host-platform-memo'
+import { APP_FLAVOR } from '#shared/live/app-flavor'
 
 const earlyHosts = new WeakMap<object, RemoteHostPlatform>()
 export function sshFailureChain(error: unknown) {
@@ -180,7 +181,7 @@ export async function resolveOrcadMachineHome(
     return {
       loginHome,
       orcadHome: loginHome,
-      userDataDir: joinRemotePath(host, loginHome, '.orca')
+      userDataDir: joinRemotePath(host, loginHome, APP_FLAVOR.homeDir)
     }
   }
   const probe = parseOrcadMachineHomeProbe(
@@ -214,7 +215,7 @@ export async function resolveOrcadMachineHome(
     return {
       loginHome,
       orcadHome: loginHome,
-      userDataDir: joinRemotePath(host, loginHome, '.orca')
+      userDataDir: joinRemotePath(host, loginHome, APP_FLAVOR.homeDir)
     }
   }
   const orcadHome = orcadMachineHomeDir(host, loginHome, decision.machineKey)

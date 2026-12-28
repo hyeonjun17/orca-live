@@ -11,7 +11,7 @@ import {
   type FullDiskAccessValue,
   type HelperOrigin
 } from '#shared/terminal/daemon/daemon-tcc-denial-capture'
-import { LOCAL_BUILD_COMPATIBILITY_CONTRACT } from '#shared/remote-runtime/orcad-distribution/local-build-compatibility-contract'
+import { APP_FLAVOR } from '#shared/live/app-flavor'
 import type { DeveloperPermissionStatus } from '#shared/app-lifecycle/permissions/developer-permissions-types'
 import type { EventProps } from '#shared/telemetry/telemetry-event-classification'
 import { msSinceWakeSignal } from '../../power/wake-signal-clock'
@@ -194,7 +194,7 @@ export async function runTccDenialCapture(start: TccDenialCaptureStart): Promise
         {
           helperPid: identity.pid,
           helperPath,
-          appId: LOCAL_BUILD_COMPATIBILITY_CONTRACT.appId,
+          appId: APP_FLAVOR.appId,
           cwdClass
         },
         runProcessWithTelemetryConsent

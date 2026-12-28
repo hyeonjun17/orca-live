@@ -10,6 +10,7 @@ import {
   WINDOWS_POWERSHELL_HOOK_SWITCHES
 } from './windows-powershell-hook-launcher'
 import { POSIX_ORCA_PANE_GUARD } from './posix-hook-command'
+import { APP_FLAVOR } from '#shared/live/app-flavor'
 
 const MANAGED_SCRIPT_BASE_NAME = /^[A-Za-z0-9_-]+$/
 const WINDOWS_GIT_BASH_RUNTIME_HOME_UNSAFE = '*\\&*|*\\^*|*\\(*|*\\)*|*\\;*|*,*|*=*|*%*|*\\!*'
@@ -25,7 +26,7 @@ function buildPosixBranch(
   missingScriptFallback: string,
   options: { requireHome?: boolean; requirePane?: boolean } = {}
 ): string {
-  const posixScript = `"\${HOME-}/.orca/agent-hooks/${scriptBaseName}.sh"`
+  const posixScript = `"\${HOME-}/${APP_FLAVOR.homeDir}/agent-hooks/${scriptBaseName}.sh"`
   const homeGuard = options.requireHome ? '[ -n "${HOME-}" ] && ' : ''
   const paneGuard = options.requirePane ? `${POSIX_ORCA_PANE_GUARD} && ` : ''
   const parentCapture =
@@ -51,7 +52,7 @@ export function wrapRuntimeHomeHookCommand(
 ): string {
   assertManagedScriptBaseName(scriptBaseName)
   // Grok rejects unresolved bare variables even in untaken platform branches.
-  const windowsScript = `"\${HOME-}/.orca/agent-hooks/${scriptBaseName}.cmd"`
+  const windowsScript = `"\${HOME-}/${APP_FLAVOR.homeDir}/agent-hooks/${scriptBaseName}.cmd"`
   const drain = POSIX_HOOK_STDIN_DRAIN_COMMAND
   const neutralJson = options.neutralJsonWhenMissing ? `printf '{}\\n'` : ''
   const useExecDrain =

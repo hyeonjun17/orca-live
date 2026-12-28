@@ -44,6 +44,7 @@ import {
   stillUsedByAgentsDetail
 } from './orca-uninstall-detail-copy'
 import { orcaUninstallErrorText as errorText } from './orca-uninstall-error-text'
+import { APP_FLAVOR } from '#shared/live/app-flavor'
 
 /** What the desktop app supplies to the cleanup. */
 export type OrcaUninstallHost = {
@@ -92,7 +93,7 @@ export async function buildOrcaUninstallPlan(host: OrcaUninstallHost): Promise<O
     detail: null
   }))
   const cli = await host.getCliStatus().catch(() => null)
-  const scripts = join(host.homeDir, '.orca', 'agent-hooks')
+  const scripts = join(host.homeDir, APP_FLAVOR.homeDir, 'agent-hooks')
   const scriptsMissing = await access(scripts).catch(() => true)
   return {
     installKind: host.identity.installKind,
@@ -241,9 +242,9 @@ async function runHookScripts(
     return { ...entry, state: 'kept-shared', detail: stillUsedByAgentsDetail(names) }
   }
   try {
-    const dir = join(host.homeDir, '.orca', 'agent-hooks')
+    const dir = join(host.homeDir, APP_FLAVOR.homeDir, 'agent-hooks')
     await rm(dir, { recursive: true, force: true })
-    const orcaDir = join(host.homeDir, '.orca')
+    const orcaDir = join(host.homeDir, APP_FLAVOR.homeDir)
     if ((await readdir(orcaDir).catch(() => ['?'])).length === 0) {
       await rmdir(orcaDir)
     }

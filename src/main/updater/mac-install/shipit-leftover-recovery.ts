@@ -10,7 +10,7 @@ import {
   isShipItRunningForBundleId,
   listProcessCommands
 } from '../../../shared/desktop-distribution/macos/shipit-process-listing'
-import { LOCAL_BUILD_COMPATIBILITY_CONTRACT } from '../../../shared/remote-runtime/orcad-distribution/local-build-compatibility-contract'
+import { APP_FLAVOR } from '#shared/live/app-flavor'
 import { recordUpdaterLifecycle } from '../updater-lifecycle-diagnostics'
 
 export type ShipItStagingDeps = {
@@ -157,7 +157,7 @@ export function prepareThisProcessShipItStaging(): Promise<boolean> | null {
     return null
   }
   const home = homedir()
-  const bundleId = LOCAL_BUILD_COMPATIBILITY_CONTRACT.appId
+  const bundleId = APP_FLAVOR.appId
   return prepareShipItStaging({
     bundleId,
     cacheDir: join(home, 'Library', 'Caches', `${bundleId}.ShipIt`),
@@ -187,6 +187,6 @@ export function prepareThisProcessShipItStaging(): Promise<boolean> | null {
 }
 
 export function shipItRequestPath(): string {
-  const cache = `${LOCAL_BUILD_COMPATIBILITY_CONTRACT.appId}.ShipIt`
+  const cache = `${APP_FLAVOR.appId}.ShipIt`
   return join(homedir(), 'Library', 'Caches', cache, SHIPIT_STATE_FILE)
 }

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import { SERVE_LAUNCHD_LABEL_PREFIX } from '../../../../shared/remote-runtime/serve-supervisor/serve-bundle-coordination'
+import { APP_FLAVOR } from '#shared/live/app-flavor'
 
 export type ServeServiceManager = 'launchd' | 'systemd'
 
@@ -79,7 +80,9 @@ export function renderServeService(input: ServeServiceInput): ServeServiceSpec {
       content: renderLaunchAgent(name, argv, env, logPath)
     }
   }
-  const name = suffix ? `orca-serve-${suffix}.service` : 'orca-serve.service'
+  const name = suffix
+    ? `${APP_FLAVOR.serviceName}-${suffix}.service`
+    : `${APP_FLAVOR.serviceName}.service`
   return {
     manager,
     name,

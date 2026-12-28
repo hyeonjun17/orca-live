@@ -2,9 +2,10 @@
 import { createHash } from 'node:crypto'
 import { dirname, join, win32 } from 'node:path'
 import { isPositiveSafeInteger } from '../../validation/positive-safe-integer'
+import { APP_FLAVOR } from '#shared/live/app-flavor'
 
 /** launchd label prefix `orca serve service install` writes; only those supervisors register. */
-export const SERVE_LAUNCHD_LABEL_PREFIX = 'com.stablyai.orca.serve'
+export const SERVE_LAUNCHD_LABEL_PREFIX = `${APP_FLAVOR.appId}.serve`
 export const SERVE_COORDINATION_PROTOCOL = 1
 /** orcad restarts its own browser helper; under the serve prefix so older installers park it too. */
 export const ORCAD_BROWSER_PARK_LABEL = `${SERVE_LAUNCHD_LABEL_PREFIX}.orcad-browser`
@@ -47,7 +48,7 @@ export function macAppBundleOf(executable: string): string | null {
 
 /** Electron's default macOS userData base, shared by every profile of one user. */
 export function macCoordinationRoot(homeDir: string): string {
-  return join(homeDir, 'Library', 'Application Support', 'orca')
+  return join(homeDir, 'Library', 'Application Support', APP_FLAVOR.userDataDir)
 }
 
 export function bundleCoordinationDir(realBundlePath: string, macUserDataRoot: string): string {

@@ -41,7 +41,9 @@ const balancedShards = process.env.ORCA_BALANCE_UNIT_SHARDS === '1'
 const testEnv = {
   ...gitFixtureConfigEnv(),
   ORCA_WSL_HOSTS_GATE_STATE: '',
-  ORCA_BACKGROUND_LAUNCH: '1'
+  ORCA_BACKGROUND_LAUNCH: '1',
+  // See src/shared/live/app-flavor.ts.
+  ORCA_LIVE_TEST_AS_UPSTREAM: '1'
 }
 const moduleCachePath = process.env.ORCA_UNIT_MODULE_CACHE_PATH
 const localeUrlPrefix = '\0orca-locale:'

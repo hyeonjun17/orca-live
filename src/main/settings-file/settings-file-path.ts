@@ -3,15 +3,16 @@ import { join, resolve } from 'node:path'
 import { DEFAULT_LOCAL_ORCA_PROFILE_ID } from '#shared/orca-profiles/orca-profiles'
 import { SETTINGS_FILE_NAME } from '#shared/settings/settings-file/settings-file-types'
 import { getOrcaProfileDirectory } from '../orca-profiles/profile-storage-paths'
+import { APP_FLAVOR } from '#shared/live/app-flavor'
 
 function defaultUserDataPath(home: string): string | null {
   if (process.platform === 'darwin') {
-    return join(home, 'Library', 'Application Support', 'orca')
+    return join(home, 'Library', 'Application Support', APP_FLAVOR.userDataDir)
   }
   if (process.platform === 'win32') {
-    return process.env.APPDATA ? join(process.env.APPDATA, 'orca') : null
+    return process.env.APPDATA ? join(process.env.APPDATA, APP_FLAVOR.userDataDir) : null
   }
-  return join(process.env.XDG_CONFIG_HOME || join(home, '.config'), 'orca')
+  return join(process.env.XDG_CONFIG_HOME || join(home, '.config'), APP_FLAVOR.userDataDir)
 }
 
 /**
@@ -31,6 +32,6 @@ export function resolveSettingsFilePath(
   const comparable = (path: string): string =>
     process.platform === 'linux' ? resolve(path) : resolve(path).toLowerCase()
   return installed !== null && comparable(installed) === comparable(userDataPath)
-    ? join(home, '.orca', SETTINGS_FILE_NAME)
+    ? join(home, APP_FLAVOR.homeDir, SETTINGS_FILE_NAME)
     : join(userDataPath, SETTINGS_FILE_NAME)
 }

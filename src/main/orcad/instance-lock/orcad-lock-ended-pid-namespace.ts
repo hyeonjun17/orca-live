@@ -34,6 +34,7 @@ import {
   type OrcadPeerMachine
 } from './orcad-lock-holder-locality'
 import { isFileMissing } from '#shared/errors/errno-code'
+import { APP_FLAVOR } from '#shared/live/app-flavor'
 
 export type OrcadEndedPidNamespaceHooks = {
   /** Test seam; production requires the guard-launched WSL host orcad (ORCA_WSL_ORCAD_HOST=1). */
@@ -195,7 +196,7 @@ export type OrcadEndedNamespaceReclaimHooks = Pick<
 /** The app's WSL connection serves only `~/.orca`, so no other data root's lock is reclaimed by it. */
 async function isAppManagedWslDataRoot(dataRoot: string): Promise<boolean> {
   try {
-    return (await realpath(dataRoot)) === (await realpath(join(homedir(), '.orca')))
+    return (await realpath(dataRoot)) === (await realpath(join(homedir(), APP_FLAVOR.homeDir)))
   } catch {
     return false
   }

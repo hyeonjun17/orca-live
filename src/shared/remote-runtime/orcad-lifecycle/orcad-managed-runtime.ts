@@ -5,8 +5,9 @@ import type { OrcadMigrationSourceCutoverPhase } from '../../orcad-migration/orc
 import type { OrcadDaemonRetirementVerdict } from './orcad-stop-request'
 import type { SshManagedServerLinkedProject } from '../ssh/ssh-types'
 import type { OrcadStaleLockEvidence } from './orcad-stale-lock-reclaim'
+import { APP_FLAVOR } from '#shared/live/app-flavor'
 
-export const ORCAD_MANAGED_REMOTE_PORT = 6_768
+export const ORCAD_MANAGED_REMOTE_PORT = APP_FLAVOR.wsPort
 
 /** Refused because terminals are, or may be, still running on the host. */
 export type OrcadManagedRefusal = {

@@ -32,9 +32,10 @@ import {
   serializeJsonDocument,
   type JsonObject
 } from './keybinding-file-parser'
+import { APP_FLAVOR } from '#shared/live/app-flavor'
 
 export function getUserKeybindingsPath(homePath: string): string {
-  return join(homePath, '.orca', 'keybindings.json')
+  return join(homePath, APP_FLAVOR.homeDir, 'keybindings.json')
 }
 
 export type KeybindingReadOptions = {

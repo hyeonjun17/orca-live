@@ -3,7 +3,7 @@ import {
   ORCA_APP_RESOURCES_PATH_ENV,
   ORCA_DESKTOP_BUN_AOT_RUNTIME_ENV
 } from '../../../../shared/runtime/desktop-bun-aot-runtime'
-import { LOCAL_BUILD_COMPATIBILITY_CONTRACT } from '../../../../shared/remote-runtime/orcad-distribution/local-build-compatibility-contract'
+import { APP_FLAVOR } from '#shared/live/app-flavor'
 import { MAC_BUN_DAEMON_MEMORY_ENV } from '../../launch/daemon-aot-runtime-relocation'
 import {
   buildDaemonScriptArgs,
@@ -62,7 +62,7 @@ export function buildMacDaemonLaunchJob(
     KeepAlive: false,
     AbandonProcessGroup: true,
     // Associate plist-launched jobs with Orca for Local Network access.
-    AssociatedBundleIdentifiers: [LOCAL_BUILD_COMPATIBILITY_CONTRACT.appId],
+    AssociatedBundleIdentifiers: [APP_FLAVOR.appId],
     ProcessType: 'Interactive',
     // launchd disables cloud-file downloads for jobs unless asked; shells need them like Terminal.app.
     MaterializeDatalessFiles: true,

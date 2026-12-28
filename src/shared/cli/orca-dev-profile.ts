@@ -1,4 +1,5 @@
 import { win32 } from 'node:path'
+import { APP_FLAVOR } from '#shared/live/app-flavor'
 
 export function isOrcaDevProfile(env: NodeJS.ProcessEnv): boolean {
   const path = env.ORCA_USER_DATA_PATH
@@ -12,7 +13,8 @@ export function isOrcaDevProfile(env: NodeJS.ProcessEnv): boolean {
   // Match the shared and per-worktree profiles from dev-instance-isolation on either separator.
   const name = win32.basename(path)
   return (
-    name === 'orca-dev' ||
-    (win32.basename(win32.dirname(path)) === 'orca-dev-wt' && /^[\da-f]{10}$/.test(name))
+    name === APP_FLAVOR.devUserDataDir ||
+    (win32.basename(win32.dirname(path)) === `${APP_FLAVOR.devUserDataDir}-wt` &&
+      /^[\da-f]{10}$/.test(name))
   )
 }
