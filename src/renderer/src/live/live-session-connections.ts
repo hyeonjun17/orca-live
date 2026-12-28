@@ -1,0 +1,140 @@
+import type { LiveSubscriptionFrame } from '#shared/live/live-session-contract'
+import { subscribeRuntimeRpc } from '@/runtime/rpc/subscriptions/runtime-rpc-subscribe'
+import { useAppStore } from '@/store/index'
+import { subscribeAppStoreKeys } from '@/store/use-app-store-keys'
+import {
+  liveTargetOf,
+  LOCAL_LIVE_HOST,
+  readLiveName,
+  setLiveHostState,
+  useLiveSessionStore,
+  type LiveHostKey
+} from './live-session-store'
+
+const RETRY_MS = 5000
+
+type HostFollow = { stop: () => void; refollow: () => void }
+
+/** Follows one host's session until stopped, again after each lost connection. */
+function followHost(host: LiveHostKey): HostFollow {
+  let stopped = false
+  let unsubscribe: (() => void) | null = null
+  let retry: ReturnType<typeof setTimeout> | undefined
+  let attempt = 0
+
+  const drop = (): void => {
+    attempt += 1
+    unsubscribe?.()
+    unsubscribe = null
+    clearTimeout(retry)
+  }
+  const lost = (from: number): void => {
+    // A failed stream can report both an error and a close; only the current attempt retries.
+    if (stopped || from !== attempt) {
+      return
+    }
+    drop()
+    setLiveHostState(host, null)
+    retry = setTimeout(connect, RETRY_MS)
+  }
+  const connect = (): void => {
+    const current = attempt
+    void subscribeRuntimeRpc(
+      liveTargetOf(host),
+      'live.subscribe',
+      { name: readLiveName() },
+      {
+        onEvent: (result) => {
+          // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: `live.subscribe` emits only this union.
+          const frame = result as LiveSubscriptionFrame
+          if (stopped || current !== attempt) {
+            return
+          }
+          if (frame.type === 'state') {
+            setLiveHostState(host, frame.state)
+          } else {
+            lost(current)
+          }
+        },
+        onError: () => lost(current),
+        onClose: () => lost(current)
+      }
+    ).then(
+      (subscription) => {
+        if (stopped || current !== attempt) {
+          subscription.unsubscribe()
+        } else {
+          unsubscribe = () => subscription.unsubscribe()
+        }
+      },
+      () => lost(current)
+    )
+  }
+  connect()
+  return {
+    stop: () => {
+      stopped = true
+      drop()
+      setLiveHostState(host, null)
+    },
+    // Keeps the last state meanwhile: an emptied panel would move the button being clicked.
+    refollow: () => {
+      drop()
+      connect()
+    }
+  }
+}
+
+function reachableHosts(): Set<LiveHostKey> {
+  const { runtimeEnvironments, runtimeStatusByEnvironmentId } = useAppStore.getState()
+  return new Set([
+    LOCAL_LIVE_HOST,
+    ...runtimeEnvironments
+      .filter(({ id }) => runtimeStatusByEnvironmentId.get(id)?.status)
+      .map(({ id }) => id)
+  ])
+}
+
+let refollowAll: (() => void) | null = null
+
+/** Tells every host the new name by following it again. */
+export function refollowLiveHosts(): void {
+  refollowAll?.()
+}
+
+export function startLiveSessionConnections(): () => void {
+  const followed = new Map<LiveHostKey, HostFollow>()
+  const update = (): void => {
+    const hosts = reachableHosts()
+    for (const [host, follow] of followed) {
+      if (!hosts.has(host)) {
+        follow.stop()
+        followed.delete(host)
+      }
+    }
+    for (const host of hosts) {
+      if (!followed.has(host)) {
+        followed.set(host, followHost(host))
+      }
+    }
+  }
+  refollowAll = () => followed.forEach(({ refollow }) => refollow())
+  const unsubscribeStore = subscribeAppStoreKeys(
+    ['runtimeEnvironments', 'runtimeStatusByEnvironmentId'],
+    update
+  )
+  const openInvite = (invite: string): void =>
+    useLiveSessionStore.setState({ pendingInvite: invite, panelOpen: true })
+  const unsubscribeInvites = window.api.live?.onOpenInvite(openInvite)
+  void window.api.live
+    ?.consumePendingInvite()
+    .then((invite) => invite && openInvite(invite))
+    .catch(() => {})
+  update()
+  return () => {
+    refollowAll = null
+    unsubscribeStore()
+    unsubscribeInvites?.()
+    followed.forEach(({ stop }) => stop())
+  }
+}

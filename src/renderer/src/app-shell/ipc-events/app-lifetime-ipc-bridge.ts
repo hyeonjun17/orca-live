@@ -84,6 +84,7 @@ import { registerZoomIpcBridge } from '@/app-shell/ipc-events/native-app/zoom-ip
 import { registerWslAccountNoticeIpcBridge } from '@/runtime/hosts/wsl/wsl-account-notice-ipc-bridge'
 import { registerWslHostIpcBridge } from '@/runtime/hosts/wsl/wsl-host-ipc-bridge'
 import { noteOrchestrationSessionWorkersChanged } from '@/lib/orchestration-session-workers'
+import { startLiveSessionConnections } from '@/live/live-session-connections'
 
 function isRuntimeEnvironmentActive(): boolean {
   return Boolean(useAppStore.getState().settings?.activeRuntimeEnvironmentId?.trim())
@@ -196,6 +197,9 @@ export function installAppLifetimeIpcEvents(): () => void {
     registerWslAccountNoticeIpcBridge(unsubs)
   }
   registerRuntimePortForwardsIpcBridge(unsubs)
+  if (!isPairedWebClientWindow()) {
+    unsubs.push(startLiveSessionConnections())
+  }
   registerEphemeralVmLifecycleIpcBridge(unsubs)
   registerProjectCatalogIpcBridge(
     unsubs,

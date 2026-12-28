@@ -3571,6 +3571,12 @@
     "pluginsDisabledCount_one": "{{count}} community translation needs plugins turned on.",
     "pluginsDisabledCount_other": "{{count}} community translations need plugins turned on."
   },
+  "live": {
+    "status": {
+      "on_one": "Live session, {{count}} person here",
+      "on_other": "Live session, {{count}} people here"
+    }
+  },
   "localBuild": {
     "liveTerminals_one": "{{count}} live terminal will reconnect after restart.",
     "liveTerminals_other": "{{count}} live terminals will reconnect after restart."

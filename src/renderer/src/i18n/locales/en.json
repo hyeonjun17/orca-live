@@ -37015,5 +37015,60 @@
       "recordsUnreadable": "Orca couldn’t read this repository’s worktree records at {{path}}. Make sure the folder is reachable, then check again.",
       "failed": "Orca couldn’t check whether this project has workspaces inside WSL."
     }
+  },
+  "live": {
+    "role": {
+      "owner": "Owner",
+      "guest": "Guest"
+    },
+    "access": {
+      "owner": "Full control",
+      "offline": "Not connected",
+      "work": "Can open tabs and type in them",
+      "view": "Can only watch"
+    },
+    "panel": {
+      "you": "(you)",
+      "inviteCopied": "Invite copied. Send it only to the person joining.",
+      "copyInvite": "Copy Guest Invite",
+      "stop": "Stop Session",
+      "leave": "Leave",
+      "name": "Your name",
+      "namePlaceholder": "Shown to the other person",
+      "start": "Start Live Session",
+      "joined": "Joined {{name}}",
+      "joinTitle": "Join with an invite",
+      "join": "Join",
+      "title": "Live session",
+      "startHelp": "Invite one person over Tailscale. They see every project on the computer you pick.",
+      "invitePlaceholder": "orca-live://join?code=…"
+    },
+    "guest": {
+      "asks": "{{name}} asks to work here.",
+      "works": "{{name}} can work here.",
+      "watches": "{{name}} can only watch.",
+      "warning": "Allowing it lets them open terminals. Commands there run as your account on this computer, with everything it can reach.",
+      "revoke": "Only Let Them Watch",
+      "allow": "Allow Work",
+      "remove": "Remove",
+      "waiting": "Waiting for the Owner",
+      "ask": "Ask to Work"
+    },
+    "status": {
+      "off": "Live session",
+      "asking": "Live session, a guest asks to work",
+      "on_one": "Live session, {{count}} person here",
+      "on_other": "Live session, {{count}} people here"
+    },
+    "error": {
+      "unavailable": "Live sessions are not available here.",
+      "alreadyPaired": "You are already connected to this server, so you don’t need the invite. Its live session is listed here.",
+      "ownInvite": "This invite is for a session on this computer.",
+      "inviteEnded": "This invite doesn’t work anymore. Ask the session owner for a new one.",
+      "unreachable": "Can’t reach the session. Check that Tailscale is on and that you are in the owner’s tailnet.",
+      "noTailscale": "Tailscale isn’t running on that computer. Turn it on there and try again.",
+      "portInUse": "Another program on that computer is using port 6868. Close it and try again.",
+      "generic": "That didn’t work. Try again."
+    }
   }
 }

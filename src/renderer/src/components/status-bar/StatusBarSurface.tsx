@@ -21,6 +21,7 @@ import { usePublishStatusBarUsageView } from './usage/status-bar-usage-view'
 import { attachSidewaysWheel } from '../tab-bar/strip/tab-strip-scroll-metrics'
 import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
 import { GitBlameStatusSegment } from './GitBlameStatusSegment'
+import { LiveSessionStatusSegment } from '@/live/LiveSessionStatusSegment'
 
 const PetStatusSegment = lazyWithPreload(() =>
   import('./PetStatusSegment').then((module) => ({ default: module.PetStatusSegment }))
@@ -144,6 +145,7 @@ export function StatusBarSurface({
             <>
               <PluginStatusBarItems alignment="right" />
               <CaffeinateStatusSegment />
+              <LiveSessionStatusSegment />
             </>
           ) : null}
           {showGitBlame ? <GitBlameStatusSegment /> : null}
