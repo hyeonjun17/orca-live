@@ -35,6 +35,7 @@ import {
   registerExtraNavigationProviders,
   STANDALONE_FILE_HOST
 } from './monaco-navigation-providers'
+import type { ClangdTarget } from '#shared/rpc-contract/filesystem/clangd'
 import { clangdLocations, hasClangdModel, installClangdCompletion } from '../clangd/monaco-clangd'
 import { resolveSymbolDefinitions } from './symbol-definition-resolver'
 import { MAX_PARSE_BYTES } from './tree-sitter-runtime'
@@ -74,6 +75,8 @@ function openCrossFileDefinition(
     mode: 'edit'
   })
 
+  // References and Peek can open another line of the file than the one remembered.
+  const lineContent = line === target.line ? target.lineContent : undefined
   const language = detectLanguage(target.relativePath)
   const opened = state.openFile(
     {
@@ -104,7 +107,11 @@ function openCrossFileDefinition(
       line,
       column,
       matchLength,
-      lfPosition: true
+      lfPosition: true,
+      diskMatch:
+        lineContent === undefined
+          ? undefined
+          : { match: { line, column, matchLength, lineContent } }
     })
   }
   if (typeof opened === 'string') {
@@ -160,7 +167,7 @@ export function installMonacoCodeNavigation(monaco: typeof Monaco): () => void {
           if (token.isCancellationRequested) {
             return null
           }
-          const targets =
+          const targets: (ClangdTarget & { lineContent?: string })[] =
             semantic ??
             (await resolveSymbolDefinitions(
               {
@@ -237,7 +244,10 @@ export function installMonacoCodeNavigation(monaco: typeof Monaco): () => void {
                 line: target.line,
                 column: target.column,
                 matchLength:
-                  target.line === target.endLine ? Math.max(0, target.endColumn - target.column) : 0
+                  target.line === target.endLine
+                    ? Math.max(0, target.endColumn - target.column)
+                    : 0,
+                lineContent: target.lineContent
               })
               // Peek resolves locations through Monaco's model registry.
               if (!monaco.editor.getModel(targetUri)) {
