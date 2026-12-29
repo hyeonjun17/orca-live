@@ -189,7 +189,7 @@ export const FILE_METHODS = [
       teammate: { class: 'scoped', hostWindow: 'none' }
     },
     params: ResolveTerminalPath,
-    handler: async (params, { runtime, clientId }) =>
+    handler: async (params, { runtime, clientId, callerScope }) =>
       runtime.resolveTerminalPath(
         params.worktree,
         params.pathText,
@@ -199,7 +199,7 @@ export const FILE_METHODS = [
         params.crossWorkspace === true,
         params.nativeChatContext ?? null,
         params.existenceOnly === true,
-        params.forSave
+        { forSave: params.forSave, workspaceOnly: callerScope?.kind === 'live-guest' }
       )
   }),
   ...FILE_TERMINAL_ARTIFACT_METHODS,

@@ -269,6 +269,9 @@ export async function resolveHostWorkspaceFile(
   const relativePath = resolved.relativePath
   if (relativePath === null || !resolved.absolutePath) {
     const openTarget = resolved.openTarget
+    if (openTarget?.kind === 'unsupported') {
+      throw new HostFileRefusal(openTarget.reason)
+    }
     if (openTarget?.kind === 'absolute-file') {
       // Why: a host grant means the host owns the path; it never becomes a read of this computer.
       return {

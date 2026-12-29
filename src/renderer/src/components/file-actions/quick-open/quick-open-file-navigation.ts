@@ -6,6 +6,8 @@ import { statUserOpenedPath } from '@/lib/files/access/user-opened-local-path'
 import { detectLanguage } from '../../../../../shared/editor-language/editor-language-detect'
 import { lineRevealNeedsSourceView } from '@/lib/editor/view-state/markdown-view-modes'
 import { joinPath, getRelativePathInsideRoot } from '@/lib/path'
+import { activateAndRevealWorkspace } from '@/lib/workspace/activation/worktree-activation'
+import { toRuntimeExecutionHostId } from '#shared/execution-host/execution-host'
 import { useAppStore } from '@/store'
 import { isMissingRuntimePathError } from '@/runtime/files/metadata/runtime-file-metadata-client'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
@@ -21,7 +23,8 @@ import { hostSavesGrantedFiles } from '@/runtime/files/grants/runtime-terminal-a
 import { scheduleEditorLineReveal } from '@/store/slices/editor/focus/editor-focus-reveal'
 import {
   captureFileExplorerOperationGuard,
-  getFileExplorerOperationOwner
+  getFileExplorerOperationOwner,
+  getFileExplorerOwnerUnresolvedMessage
 } from '@/lib/files/explorer/file-explorer-operation-owner'
 import { translate } from '@/i18n/i18n'
 
@@ -88,26 +91,32 @@ export async function openQuickOpenFile(
   }
   let terminalArtifactGrantId: string | undefined
   let grantReadOnly = false
+  let fileWorktreeId = worktreeId
   if (target.kind === 'environment' && isAbsolute) {
+    // Live files belong to their shared project, even when Quick Open started in another one.
+    const joined = useAppStore
+      .getState()
+      .runtimeEnvironments.some(
+        (row) => row.id === target.environmentId && row.source === 'live-session'
+      )
+    const resolvePath = (pathText: string): Promise<RuntimeTerminalPathResolution> =>
+      callRuntimeRpc(target, 'files.resolveTerminalPath', {
+        worktree: toRuntimeWorktreeSelector(worktreeId),
+        pathText,
+        forSave: false,
+        ...(joined ? { crossWorkspace: true } : {})
+      })
     let literal: RuntimeTerminalPathResolution | undefined
     if (rawQuery && rawQuery.trim() !== selectedPath) {
-      literal = await callRuntimeRpc(target, 'files.resolveTerminalPath', {
-        worktree: toRuntimeWorktreeSelector(worktreeId),
-        pathText: rawQuery.trim(),
-        forSave: false
-      })
+      literal = await resolvePath(rawQuery.trim())
       assertCurrent()
       literalSelected = literal.exists
     }
-    const resolved =
-      literalSelected && literal
-        ? literal
-        : await callRuntimeRpc(target, 'files.resolveTerminalPath', {
-            worktree: toRuntimeWorktreeSelector(worktreeId),
-            pathText: filePath,
-            forSave: false
-          })
+    const resolved = literalSelected && literal ? literal : await resolvePath(filePath)
     assertCurrent()
+    if (resolved.openTarget?.kind === 'unsupported') {
+      throw new Error(resolved.openTarget.reason)
+    }
     if (resolved.openTarget?.kind === 'absolute-file') {
       // Why: a host file outside its workspaces is readable only through the grant it issued.
       terminalArtifactGrantId = resolved.openTarget.grantId
@@ -136,6 +145,9 @@ export async function openQuickOpenFile(
     } else {
       filePath = resolved.absolutePath
       relativePath = resolved.relativePath
+      if (joined) {
+        fileWorktreeId = resolved.worktree
+      }
     }
   } else {
     const stats = await statUserOpenedPath(context, filePath)
@@ -148,12 +160,21 @@ export async function openQuickOpenFile(
     }
   }
   assertCurrent()
+  if (target.kind === 'environment' && fileWorktreeId !== worktreeId) {
+    const activated = activateAndRevealWorkspace(fileWorktreeId, {
+      executionHostId: toRuntimeExecutionHostId(target.environmentId),
+      providesInitialSurface: true
+    })
+    if (!activated) {
+      throw new Error(getFileExplorerOwnerUnresolvedMessage())
+    }
+  }
   const store = useAppStore.getState()
   const opened = store.openFile(
     {
       filePath,
       relativePath,
-      worktreeId,
+      worktreeId: fileWorktreeId,
       runtimeEnvironmentId: target.kind === 'environment' ? target.environmentId : null,
       ...(route.connectionId && getRelativePathInsideRoot(filePath, root) === null
         ? { externalSshTargetId: route.connectionId }

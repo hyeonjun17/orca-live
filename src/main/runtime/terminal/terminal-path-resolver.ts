@@ -49,7 +49,7 @@ export class RuntimeTerminalPathResolver {
     crossWorkspace?: boolean,
     nativeChatContext?: RuntimeNativeChatFileContext | null,
     existenceOnly?: boolean,
-    forSave?: boolean
+    options: { forSave?: boolean; workspaceOnly?: boolean } = {}
   ): Promise<RuntimeTerminalPathResolution> {
     // Why: an absent store fails as runtime_unavailable before target resolution.
     this.host.requireStore()
@@ -81,15 +81,16 @@ export class RuntimeTerminalPathResolver {
       isDirectory: false
     }
 
-    const media = nativeChatContext
-      ? await this.host.resolveNativeChatMediaPath?.({
-          worktreeId: worktree.id,
-          worktreePath: worktree.path,
-          executionHostId: target.executionHostId,
-          pathText,
-          context: nativeChatContext
-        })
-      : undefined
+    const media =
+      nativeChatContext && !options.workspaceOnly
+        ? await this.host.resolveNativeChatMediaPath?.({
+            worktreeId: worktree.id,
+            worktreePath: worktree.path,
+            executionHostId: target.executionHostId,
+            pathText,
+            context: nativeChatContext
+          })
+        : undefined
     if (media?.kind === 'ambiguous') {
       return empty
     }
@@ -124,7 +125,7 @@ export class RuntimeTerminalPathResolver {
         clientId,
         crossWorkspace,
         existenceOnly,
-        forSave,
+        ...options,
         absolutePath,
         empty
       })
@@ -157,6 +158,7 @@ export class RuntimeTerminalPathResolver {
     crossWorkspace,
     existenceOnly,
     forSave,
+    workspaceOnly,
     absolutePath,
     empty
   }: {
@@ -165,7 +167,8 @@ export class RuntimeTerminalPathResolver {
     clientId: string | undefined
     crossWorkspace: boolean | undefined
     existenceOnly: boolean | undefined
-    forSave: boolean | undefined
+    forSave?: boolean
+    workspaceOnly?: boolean
     absolutePath: string
     empty: RuntimeTerminalPathResolution
   }): Promise<RuntimeTerminalPathResolution> {
@@ -226,6 +229,13 @@ export class RuntimeTerminalPathResolver {
         }
       }
 
+      // A guest may resolve another shared project, but never probe or grant arbitrary host paths.
+      if (workspaceOnly) {
+        return {
+          ...empty,
+          openTarget: { kind: 'unsupported', reason: 'This path is outside the shared projects.' }
+        }
+      }
       // Why: grants read this machine; answering absent would let the client open its own same-path file instead.
       if (connectionId) {
         throw new Error(SSH_OUTSIDE_WORKSPACE_UNSUPPORTED_MESSAGE)
@@ -246,7 +256,6 @@ export class RuntimeTerminalPathResolver {
           isDirectory: stats.isDirectory()
         }
       }
-      // Why: any caller allowed this method can already run commands as this host's user, so no path is off limits.
       return await this.artifacts.resolveAbsoluteFileGrant({
         worktreeId: worktree.id,
         absolutePath,

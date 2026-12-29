@@ -8,6 +8,8 @@ import { installFakeAppEnvironment } from '../../../config/scripts/test-runtime/
 import { parseLiveInvite } from '#shared/remote-runtime/pairing/live-invite'
 import { getDiskBaselineSignature } from '#shared/file-write/disk-baseline-signature'
 import type { LiveInvites } from '#shared/live/live-session-contract'
+import type { RpcParams } from '#shared/rpc-contract/rpc-params-catalog.generated'
+import type { RuntimeTerminalPathResolution } from '#shared/terminal/runtime-terminal-file-path'
 import { RemoteRuntimeSharedControlConnection } from '#shared/remote-runtime/control/remote-runtime-shared-control-connection'
 import { pairedRuntimeConnectionFromOffer } from '#shared/remote-runtime/pairing/paired-runtime-connection'
 import { parsePairingCode } from '#shared/remote-runtime/pairing/pairing'
@@ -31,7 +33,7 @@ let owner: RemoteRuntimeSharedControlConnection
 const connect = (offer: PairingOffer): RemoteRuntimeSharedControlConnection =>
   new RemoteRuntimeSharedControlConnection(pairedRuntimeConnectionFromOffer(offer))
 
-async function serveProject(kind: 'folder' | 'git'): Promise<void> {
+async function serveProject(kind: 'folder' | 'git'): Promise<Store> {
   invalidateAuthorizedRootsCache()
   base = realpathSync(mkdtempSync(join(tmpdir(), 'orca-live-files-')))
   installFakeAppEnvironment({ getPath: (name) => join(base, 'app', name) })
@@ -91,6 +93,7 @@ async function serveProject(kind: 'folder' | 'git'): Promise<void> {
     throw new Error(listed.error.message)
   }
   worktree = `id:${listed.result.worktrees[0]!.id}`
+  return store
 }
 
 afterEach(async () => {
@@ -106,6 +109,43 @@ const call = async (method: string, params: object): Promise<string> =>
   JSON.stringify(
     await guest.request(method, { worktree, ...params }, CALL_MS).catch((error: Error) => error)
   )
+
+const resolvePath = (
+  pathText: string,
+  options: Omit<RpcParams<'files.resolveTerminalPath'>, 'worktree' | 'pathText'> = {}
+) =>
+  guest.request<RuntimeTerminalPathResolution>(
+    'files.resolveTerminalPath',
+    { worktree, pathText, ...options },
+    CALL_MS
+  )
+
+it('opens a path in its own shared project even when the current project has the same filename', async () => {
+  const store = await serveProject('folder')
+  const sibling = join(base, 'sibling')
+  const pathText = join(sibling, 'docs', 'readme.md')
+  mkdirSync(join(sibling, 'docs'), { recursive: true })
+  writeFileSync(pathText, 'in the other project')
+  const added = await addLocalRepoFromPath(store, sibling, 'folder')
+  if ('error' in added) {
+    throw new Error(added.error)
+  }
+  const opened = await resolvePath(pathText, { crossWorkspace: true })
+  if (!opened.ok) {
+    throw new Error(opened.error.message)
+  }
+  expect(opened.result.openTarget?.kind).toBe('worktree-file')
+  expect(
+    await call('files.read', {
+      worktree: `id:${opened.result.worktree}`,
+      relativePath: opened.result.relativePath
+    })
+  ).toContain('in the other project')
+  expect(await resolvePath(pathText)).toMatchObject({
+    ok: true,
+    result: { exists: false, openTarget: { kind: 'unsupported' } }
+  })
+})
 
 it('allows a guest to save an existing project file only while approved and still current', async () => {
   await serveProject('git')
@@ -124,7 +164,12 @@ it('allows a guest to save an existing project file only while approved and stil
       },
       CALL_MS
     )
-  const file = 'docs/readme.md'
+  const opened = await resolvePath(join(base, 'project', 'docs', 'readme.md'), { forSave: false })
+  if (!opened.ok || !opened.result.relativePath) {
+    throw new Error(opened.ok ? 'Missing project file' : opened.error.message)
+  }
+  const file = opened.result.relativePath
+  expect(file).toBe('docs/readme.md')
   expect(await save(file)).toMatchObject({ ok: false })
   await owner.request('live.setGuestAccess', { access: 'work' }, CALL_MS)
   expect(await save(file)).toMatchObject({ ok: true, result: { ok: true } })
@@ -145,6 +190,16 @@ it('allows a guest to save an existing project file only while approved and stil
 
 it.each(['folder', 'git'] as const)('serves a %s project and nothing outside it', async (kind) => {
   await serveProject(kind)
+  const cwd = join(base, 'project', 'docs')
+  expect(await resolvePath('readme.md', { cwd, crossWorkspace: true })).toMatchObject({
+    ok: true,
+    result: {
+      exists: true,
+      absolutePath: join(cwd, 'readme.md'),
+      relativePath: 'docs/readme.md',
+      openTarget: { kind: 'worktree-file' }
+    }
+  })
   expect(await call('files.read', { relativePath: 'docs/readme.md' })).toContain(
     'inside the project'
   )
@@ -154,6 +209,11 @@ it.each(['folder', 'git'] as const)('serves a %s project and nothing outside it'
   const escapes = ['../outside/secret-name.md', secret, 'linked/secret-name.md', 'linked-file.md']
   const seen: Record<string, string> = {}
   for (const relativePath of escapes) {
+    for (const existenceOnly of [true, false]) {
+      const reply = await resolvePath(relativePath, { crossWorkspace: true, existenceOnly })
+      expect(reply.ok && reply.result.exists).toBe(false)
+      expect(reply.ok && reply.result.openTarget?.kind).not.toBe('absolute-file')
+    }
     for (const method of ['read', 'readPreview', 'stat']) {
       seen[`${method} ${relativePath}`] = await call(`files.${method}`, { relativePath })
     }

@@ -27,7 +27,7 @@ const VIEW_METHODS: ReadonlySet<string> = new Set([
   ),
   ...names(
     'files',
-    'list listAll listMarkdownDocuments pathsExist read readChunk readDir readDocPreview readDocPreviewChunk readPreview search searchPaths stat watch unwatch'
+    'list listAll listMarkdownDocuments pathsExist read readChunk readDir readDocPreview readDocPreviewChunk readPreview resolveTerminalPath search searchPaths stat watch unwatch'
   ),
   ...names(
     'git',
