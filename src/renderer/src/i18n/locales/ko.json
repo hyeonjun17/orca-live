@@ -27326,6 +27326,8 @@
   },
   "editor": {
     "clangd": {
+      "label": "clangd",
+      "title": "C/C++ · clangd",
       "start": "clangd 시작",
       "stop": "clangd 종료",
       "status": "clangd · {{status}}",

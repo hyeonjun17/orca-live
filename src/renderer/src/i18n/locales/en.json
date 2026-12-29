@@ -1102,6 +1102,8 @@
   },
   "editor": {
     "clangd": {
+      "label": "clangd",
+      "title": "C/C++ · clangd",
       "start": "Start clangd",
       "stop": "Stop clangd",
       "status": "clangd · {{status}}",

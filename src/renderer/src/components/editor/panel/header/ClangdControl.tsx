@@ -43,13 +43,13 @@ export function ClangdControl({ file }: { file: OpenFile }): React.JSX.Element {
               }
             />
           )}
-          clangd
+          {t('editor.clangd.label', 'clangd')}
         </Button>
       </PopoverTrigger>
       <PopoverContent side="bottom" align="end" sideOffset={6} className="w-76">
         <div className="space-y-2 text-xs">
           <div className="flex items-center justify-between gap-2">
-            <span className="font-medium">C/C++ · clangd</span>
+            <span className="font-medium">{t('editor.clangd.title', 'C/C++ · clangd')}</span>
             <span className="text-muted-foreground">{status}</span>
           </div>
           <p className="text-muted-foreground">

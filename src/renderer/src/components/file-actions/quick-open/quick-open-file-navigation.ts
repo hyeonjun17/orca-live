@@ -28,6 +28,24 @@ import {
 } from '@/lib/files/explorer/file-explorer-operation-owner'
 import { translate } from '@/i18n/i18n'
 
+function isLiteralQuickOpenSelection(
+  selectedPath: string,
+  navigation: QuickOpenQueryTarget,
+  rawQuery?: string
+): boolean {
+  const literalQuery = rawQuery?.trim().replace(/\\/g, '/')
+  const normalizedSelection = selectedPath.replace(/\\/g, '/')
+  return Boolean(
+    literalQuery &&
+    (normalizedSelection === literalQuery ||
+      normalizedSelection.endsWith(`/${literalQuery}`) ||
+      (navigation.line !== undefined &&
+        normalizedSelection.endsWith(literalQuery.slice(navigation.pathQuery.length)) &&
+        rankQuickOpenFiles(literalQuery, prepareQuickOpenFiles([normalizedSelection]), 1).length >
+          0))
+  )
+}
+
 export async function openQuickOpenFile(
   selectedPath: string,
   worktreeId: string,
@@ -59,17 +77,7 @@ export async function openQuickOpenFile(
   let filePath = isAbsolute ? resolvePastedPath(selectedPath) : joinPath(root, selectedPath)
   let relativePath = getRelativePathInsideRoot(filePath, root) ?? filePath
   const context = { ...route, worktreeId, worktreePath: root }
-  const literalQuery = rawQuery?.trim().replace(/\\/g, '/')
-  const normalizedSelection = selectedPath.replace(/\\/g, '/')
-  let literalSelected = Boolean(
-    literalQuery &&
-    (normalizedSelection === literalQuery ||
-      normalizedSelection.endsWith(`/${literalQuery}`) ||
-      (navigation.line !== undefined &&
-        normalizedSelection.endsWith(literalQuery.slice(navigation.pathQuery.length)) &&
-        rankQuickOpenFiles(literalQuery, prepareQuickOpenFiles([normalizedSelection]), 1).length >
-          0))
-  )
+  let literalSelected = isLiteralQuickOpenSelection(selectedPath, navigation, rawQuery)
   if (isAbsolute && rawQuery && rawQuery.trim() !== selectedPath && target.kind !== 'environment') {
     try {
       const literalPath = resolvePastedPath(rawQuery.trim())
