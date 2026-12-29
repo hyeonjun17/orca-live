@@ -1,5 +1,18 @@
 import { compareAppVersions, isValidAppVersion } from '../../app-lifecycle/identity/app-version'
 
+export function compareRemoteServerVersions(left: string, right: string): number {
+  // The preview shipped before live.1, but SemVer sorts "dev" after numeric identifiers.
+  const preview = '1.4.215-live.dev.1'
+  const release = '1.4.215-live.1'
+  if (left === preview && right === release) {
+    return -1
+  }
+  if (left === release && right === preview) {
+    return 1
+  }
+  return compareAppVersions(left, right)
+}
+
 /** Whether the remote host runs an older Orca version than this client. */
 export function isRemoteServerOlderThanClientVersion(
   hostVersion: string | null | undefined,
@@ -12,7 +25,7 @@ export function isRemoteServerOlderThanClientVersion(
     localVersion !== null &&
     isValidAppVersion(currentVersion) &&
     isValidAppVersion(localVersion) &&
-    compareAppVersions(currentVersion, localVersion) < 0
+    compareRemoteServerVersions(currentVersion, localVersion) < 0
   )
 }
 
@@ -30,7 +43,7 @@ export function restingRemoteServerVersion(entry: {
   ) {
     return { phase: 'manual', targetVersion: null }
   }
-  const skew = compareAppVersions(currentVersion, clientVersion)
+  const skew = compareRemoteServerVersions(currentVersion, clientVersion)
   return {
     phase: skew < 0 ? 'manual' : 'current',
     // A newer server is not heading to this app's version; offering it would read as a downgrade.
@@ -48,7 +61,7 @@ export function getRemoteServerNewerThanClientVersion(entry: {
     clientVersion &&
     isValidAppVersion(currentVersion) &&
     isValidAppVersion(clientVersion) &&
-    compareAppVersions(currentVersion, clientVersion) > 0
+    compareRemoteServerVersions(currentVersion, clientVersion) > 0
     ? clientVersion
     : null
 }
