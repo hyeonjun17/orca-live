@@ -43,6 +43,8 @@ const VIEW_METHODS: ReadonlySet<string> = new Set([
 
 /** Work permission also allows a save checked against the project's current disk version. */
 const OPEN_METHODS: ReadonlySet<string> = new Set([
+  'files.clangdSession',
+  'files.clangd',
   'session.tabs.createTerminal',
   'terminal.create',
   'files.writeIfUnchanged'

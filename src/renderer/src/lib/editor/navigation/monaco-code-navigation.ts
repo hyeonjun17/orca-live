@@ -35,6 +35,7 @@ import {
   registerExtraNavigationProviders,
   STANDALONE_FILE_HOST
 } from './monaco-navigation-providers'
+import { clangdLocations, hasClangdModel, installClangdCompletion } from '../clangd/monaco-clangd'
 import { resolveSymbolDefinitions } from './symbol-definition-resolver'
 import { MAX_PARSE_BYTES } from './tree-sitter-runtime'
 
@@ -152,25 +153,34 @@ export function installMonacoCodeNavigation(monaco: typeof Monaco): () => void {
           const symbolName = word?.word ?? ''
           const languageId = model.getLanguageId()
 
-          const targets = await resolveSymbolDefinitions(
-            {
-              worktreePath: ctx?.worktreePath ?? '',
-              worktreeId: ctx?.worktreeId,
-              runtimeEnvironmentId: ctx?.runtimeEnvironmentId,
-              filePath,
-              relativePath,
-              languageId,
-              sourceText: model.getValue(),
-              lineText,
-              lineNumber: position.lineNumber,
-              column: position.column,
-              symbolName,
-              modelInstanceId: getNavigationModelInstanceId(model),
-              contentVersion: model.getVersionId(),
-              signal: controller.signal
-            },
-            ctx?.host ?? STANDALONE_FILE_HOST
-          )
+          const semantic =
+            ctx && hasClangdModel(model)
+              ? await clangdLocations(model, 'definition', position, token)
+              : null
+          if (token.isCancellationRequested) {
+            return null
+          }
+          const targets =
+            semantic ??
+            (await resolveSymbolDefinitions(
+              {
+                worktreePath: ctx?.worktreePath ?? '',
+                worktreeId: ctx?.worktreeId,
+                runtimeEnvironmentId: ctx?.runtimeEnvironmentId,
+                filePath,
+                relativePath,
+                languageId,
+                sourceText: model.getValue(),
+                lineText,
+                lineNumber: position.lineNumber,
+                column: position.column,
+                symbolName,
+                modelInstanceId: getNavigationModelInstanceId(model),
+                contentVersion: model.getVersionId(),
+                signal: controller.signal
+              },
+              ctx?.host ?? STANDALONE_FILE_HOST
+            ))
 
           if (token.isCancellationRequested || targets.length === 0) {
             return null
@@ -274,6 +284,7 @@ export function installMonacoCodeNavigation(monaco: typeof Monaco): () => void {
       resolveModelNavContext,
       rememberCrossFileTarget
     }),
+    installClangdCompletion(monaco),
     ...registerAstEditorFeatures(monaco)
   ]
 

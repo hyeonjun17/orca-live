@@ -43,7 +43,7 @@ export const LAZY_REPOSITORY_RPC_METHOD_GROUPS = [
     async () => (await import('./orcad/orcad-migration')).ORCAD_MIGRATION_METHODS
   ),
   group(['files.'], async () => (await import('./files/files')).FILE_METHODS, {
-    streamingNames: ['files.watch']
+    streamingNames: ['files.watch', 'files.clangdSession']
   }),
   group(['git.'], async () => (await import('./source-control/git/git')).GIT_METHODS),
   group(['clipboard.'], async () => (await import('./clipboard/clipboard')).CLIPBOARD_METHODS)

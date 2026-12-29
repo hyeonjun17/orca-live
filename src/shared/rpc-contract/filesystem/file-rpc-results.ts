@@ -1,3 +1,4 @@
+import type { ClangdReply } from './clangd'
 import type { EditorFormatResult } from '../../editor/formatting/editor-formatter'
 import type { FilesystemPathFlavor } from '../../file-access/filesystem-path-flavor'
 import type { PathStat } from '../../file-access/path-stat'
@@ -21,6 +22,7 @@ export type RuntimeServerDirectoryListing = {
 }
 
 export type FileRpcResults = {
+  'files.clangd': ClangdReply
   'files.browseServerDir': RuntimeServerDirectoryListing
   'files.formatText': EditorFormatResult
   'files.listAll': string[]

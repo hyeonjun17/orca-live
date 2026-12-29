@@ -27325,6 +27325,23 @@
     }
   },
   "editor": {
+    "clangd": {
+      "start": "clangd 시작",
+      "stop": "clangd 종료",
+      "status": "clangd · {{status}}",
+      "off": "꺼짐",
+      "starting": "시작 중…",
+      "running": "실행 중",
+      "trust": "C/C++ 코드 탐색, 자동 완성, 오류 진단을 위해 프로젝트가 있는 컴퓨터에서 clangd를 실행합니다. 프로젝트 설정과 저장 전 코드를 읽으므로 신뢰하는 프로젝트에서만 시작하세요.",
+      "private": "이 언어 서버는 나만 사용합니다. 5분 동안 사용하지 않으면 자동으로 종료됩니다.",
+      "switch": "여기서 시작하면 이 창에서 사용하던 다른 프로젝트의 clangd가 종료됩니다.",
+      "access": "clangd를 사용하려면 개인 작업 또는 전체 제어 권한이 필요합니다.",
+      "idle": "5분 동안 사용하지 않아 clangd를 종료했습니다.",
+      "missing": "프로젝트가 있는 컴퓨터에 clangd를 설치하고 PATH에 등록하세요.",
+      "failed": "clangd에 연결하지 못했습니다. 프로젝트가 있는 컴퓨터에서 clangd 설치 상태와 Orca 서버 버전을 확인하세요.",
+      "busy": "프로젝트 호스트에서 이미 두 개의 clangd 세션을 실행 중입니다.",
+      "unsupported": "프로젝트가 있는 컴퓨터에서 실행 중인 Orca 서버에 연결하면 clangd를 사용할 수 있습니다."
+    },
     "recoveredText": {
       "openedTitle": "{{workspace}}의 저장되지 않은 텍스트를 복구했습니다",
       "openedIn": "{{target}}에서 열림: {{files}}",

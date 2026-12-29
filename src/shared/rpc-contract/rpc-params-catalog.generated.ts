@@ -518,6 +518,7 @@ import {
   TapParams,
   TypeParams
 } from './emulator/emulator-params'
+import { ClangdRequest } from './filesystem/clangd'
 import {
   FileCommitUpload,
   FileCopy,
@@ -1953,6 +1954,8 @@ export const RPC_PARAMS_BY_METHOD = {
   'emulator.unregisterActive': EmulatorUnregisterActiveParams,
   'environment.doctor': EnvironmentDoctorParams,
   'files.browseServerDir': ServerDirectoryBrowse,
+  'files.clangd': ClangdRequest,
+  'files.clangdSession': WorktreeSelector,
   'files.commitUpload': FileCommitUpload,
   'files.copy': FileCopy,
   'files.createDir': FileMutationOpen,

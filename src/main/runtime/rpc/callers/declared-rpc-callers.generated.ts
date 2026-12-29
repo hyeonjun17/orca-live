@@ -1411,6 +1411,8 @@ export const DECLARED_RPC_CALLERS: Readonly<Record<string, RpcMethodCallers>> = 
   },
   'environment.doctor': { phone: 'refused', teammate: 'refused' },
   'files.browseServerDir': { phone: 'execution-host', teammate: 'refused' },
+  'files.clangd': { phone: 'refused', teammate: 'refused' },
+  'files.clangdSession': { phone: 'refused', teammate: 'refused' },
   'files.commitUpload': { phone: 'refused', teammate: { class: 'scoped', hostWindow: 'none' } },
   'files.copy': {
     phone: 'execution-host',

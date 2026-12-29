@@ -1,4 +1,5 @@
 import type * as Monaco from 'monaco-editor'
+import { clangdHover, hasClangdModel } from '../clangd/monaco-clangd'
 import { detectLanguage } from '../../../../../shared/editor-language/editor-language-detect'
 import { createTimedLruCache } from './definition-candidate-ranking'
 import { SUPPORTED_NAVIGATION_MONACO_LANGUAGES } from './language-grammar-registry'
@@ -23,6 +24,10 @@ export function registerNavigationHover(
       const word = model.getWordAtPosition(position)
       if (!word?.word) {
         return null
+      }
+      const semantic = hasClangdModel(model) ? await clangdHover(model, position, token) : null
+      if (semantic || token.isCancellationRequested) {
+        return semantic
       }
       const ctx = deps.resolveModelNavContext(model)
       const key = JSON.stringify([

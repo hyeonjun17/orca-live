@@ -11,6 +11,7 @@ import {
 } from './monaco-navigation-preview-models'
 import type { DefinitionSearchHost } from './symbol-definition-resolver'
 import { registerNavigationHover } from './monaco-navigation-hover'
+import { clangdLocations, hasClangdModel } from '../clangd/monaco-clangd'
 import { resolveSymbolReferences } from './symbol-references-resolver'
 import {
   flattenDocumentSymbols,
@@ -164,12 +165,13 @@ export function registerExtraNavigationProviders(
         return null
       }
       const sourceText = model.getValue()
-      const isIdent = await isIdentifierAtPosition(
-        grammar.id,
-        sourceText,
-        position.lineNumber,
-        position.column
-      )
+      const semantic =
+        ctx && hasClangdModel(model)
+          ? await clangdLocations(model, 'references', position, token, context.includeDeclaration)
+          : null
+      const isIdent =
+        !!semantic ||
+        (await isIdentifierAtPosition(grammar.id, sourceText, position.lineNumber, position.column))
       if (!isIdent || token.isCancellationRequested) {
         return null
       }
@@ -177,19 +179,21 @@ export function registerExtraNavigationProviders(
       const controller = new AbortController()
       const cancelSub = token.onCancellationRequested(() => controller.abort())
       try {
-        const hits = await resolveSymbolReferences(
-          {
-            worktreePath: ctx?.worktreePath ?? '',
-            filePath,
-            relativePath,
-            languageId,
-            sourceText,
-            symbolName: word.word,
-            includeDeclaration: context.includeDeclaration,
-            signal: controller.signal
-          },
-          ctx?.host ?? STANDALONE_FILE_HOST
-        )
+        const hits =
+          semantic ??
+          (await resolveSymbolReferences(
+            {
+              worktreePath: ctx?.worktreePath ?? '',
+              filePath,
+              relativePath,
+              languageId,
+              sourceText,
+              symbolName: word.word,
+              includeDeclaration: context.includeDeclaration,
+              signal: controller.signal
+            },
+            ctx?.host ?? STANDALONE_FILE_HOST
+          ))
         if (token.isCancellationRequested || hits.length === 0) {
           return null
         }

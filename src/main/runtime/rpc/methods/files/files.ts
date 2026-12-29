@@ -3,6 +3,7 @@ import { BOT_FOLDER_READ, confinedFolderRead } from './files-bot-folder-read'
 import { folderConfinedTeammateOf } from '../../../../bots/team-share/teammate-workspace-view'
 import { notShared, defineMethod, type RpcContext } from '../../core'
 import { defineLayoutWriteMethod } from '../../layout-write-method'
+import { FILE_CLANGD_METHODS } from './files-clangd-methods'
 import { FILE_WATCH_METHOD } from './files-watch-method'
 import { FILE_MUTATION_METHODS } from './files-mutation-methods'
 import { dirListingPageCache } from './files-read-dir-page'
@@ -48,6 +49,7 @@ function projectFolderLinkOptions(context: RpcContext): { allowProjectFolderLink
 }
 
 export const FILE_METHODS = [
+  ...FILE_CLANGD_METHODS,
   defineMethod({
     name: 'files.list',
     ...BOT_FOLDER_READ,

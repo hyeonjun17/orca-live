@@ -1101,6 +1101,23 @@
     }
   },
   "editor": {
+    "clangd": {
+      "start": "Start clangd",
+      "stop": "Stop clangd",
+      "status": "clangd · {{status}}",
+      "off": "Off",
+      "starting": "Starting…",
+      "running": "Running",
+      "trust": "Run clangd on the project host for C/C++ navigation, completion and diagnostics. It reads project settings and your unsaved code. Start it only for projects you trust.",
+      "private": "Only you use this language server. It stops after 5 minutes of inactivity.",
+      "switch": "Starting here stops your other clangd session in this window.",
+      "access": "clangd requires Work or Full Control access.",
+      "idle": "clangd stopped after 5 minutes of inactivity.",
+      "missing": "Install clangd on the project host and make sure it is on PATH.",
+      "failed": "Could not connect to clangd. Check clangd and the Orca server version on the project host.",
+      "busy": "The project host is already running two clangd sessions.",
+      "unsupported": "Connect to Orca running on the machine that owns this project to use clangd."
+    },
     "recoveredText": {
       "openedTitle": "Recovered unsaved text from {{workspace}}",
       "openedIn": "Opened in {{target}}: {{files}}",

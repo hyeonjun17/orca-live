@@ -26,6 +26,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { DiffHeaderControls, OpenDiffTargetButton } from './DiffHeaderControls'
 import { EditorHeaderIconButton } from './EditorHeaderIconButton'
 import { MarkdownTableOfContentsButton } from './MarkdownTableOfContentsButton'
+import { ClangdControl } from './ClangdControl'
 import { EditorPanelHeaderPath } from './EditorPanelHeaderPath'
 import { ArtifactPublishButton } from '@/components/artifacts/ArtifactPublishButton'
 import { editorArtifactSourceKey } from '../editor-artifact-upload'
@@ -188,6 +189,13 @@ export function EditorPanelHeader({
           ) : null}
         </SendNotesSlot>
       )}
+      {activeFile.mode === 'edit' &&
+        (activeFile.language === 'c' || activeFile.language === 'cpp') &&
+        !activeFile.isUntitled &&
+        !activeFile.externalSshTargetId &&
+        !activeFile.terminalArtifactGrantId && (
+          <ClangdControl key={activeFile.id} file={activeFile} />
+        )}
       {clearNotes.dialog}
       {reloadControls.headerControls}
       {canOpenPreview && (
