@@ -1,6 +1,7 @@
 import { useLayoutEffect, useId, useState, type ReactNode, type SyntheticEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import type { LiveTabViewer } from '@/live/LiveTabPresence'
 import { useTabPreviewSelection } from './TabStripTooltipProvider'
 
 function previewAt(target: EventTarget | null): string | null {
@@ -14,6 +15,7 @@ export function TabHoverCard({
   title,
   icon,
   programName,
+  viewer,
   description,
   alert,
   programNameIsProse = false
@@ -22,6 +24,7 @@ export function TabHoverCard({
   title: string
   icon: ReactNode
   programName: string
+  viewer?: LiveTabViewer
   /** A function is read only while the card is open. */
   description?: string | (() => string)
   /** Controls below the program row; the card then stays open under the pointer. */
@@ -112,6 +115,15 @@ export function TabHoverCard({
               {title}
             </div>
             <TabHoverCardDescription description={description} />
+            {viewer && (
+              <div className="flex items-center gap-1.5">
+                <span
+                  className="size-1.5 shrink-0 rounded-full"
+                  style={{ backgroundColor: viewer.color }}
+                />
+                <span className="min-w-0 break-words">{viewer.label}</span>
+              </div>
+            )}
           </div>
           <div
             className="flex items-center gap-2 text-muted-foreground"

@@ -37018,6 +37018,8 @@
   },
   "live": {
     "activity": {
+      "online": "Online",
+      "viewingTab": "{{name}} is viewing this tab",
       "terminal": "Terminal",
       "prompt": "Chat prompt",
       "editing": "Editing {{path}}",

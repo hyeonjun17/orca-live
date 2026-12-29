@@ -1,7 +1,11 @@
 import { create } from 'zustand'
 import { useWorkspaceRuntimeEnvironmentId } from '@/lib/workspace/ownership/workspace-runtime-environment'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
-import { liveAccessAllowsWork, type LiveSessionState } from '#shared/live/live-session-contract'
+import {
+  liveAccessAllowsWork,
+  type LivePeer,
+  type LiveSessionState
+} from '#shared/live/live-session-contract'
 import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/runtime-client-target'
 
 export const LOCAL_LIVE_HOST = 'local'
@@ -25,6 +29,13 @@ export const useLiveSessionStore = create<LiveSessionStore>(() => ({
   pendingInvite: null,
   panelOpen: false
 }))
+
+export function connectedLivePeer(session?: LiveSessionState | null): LivePeer | undefined {
+  if (!session?.active || !session.you) {
+    return undefined
+  }
+  return session.peers.find((peer) => peer.connected && peer.peerId !== session.you)
+}
 
 export function setLiveHostState(host: LiveHostKey, state: LiveSessionState | null): void {
   useLiveSessionStore.setState(({ states }) => {

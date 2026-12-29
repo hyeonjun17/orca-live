@@ -8,6 +8,7 @@ import { getAgentLabel } from '@/lib/agent-catalog/agent-catalog'
 import { basename } from '@/lib/path'
 import { TabRenameInput } from '../strip/TabRenameInput'
 import { TabHoverCard } from '../strip/TabHoverCard'
+import { LiveTabHighlight, useLiveTerminalViewer } from '@/live/LiveTabPresence'
 import type { SortableTabProps } from './sortable-tab-props'
 
 import { useAppStoreFields } from '@/store/use-app-store-keys'
@@ -82,6 +83,10 @@ export default function SortableTab({
   fork
 }: SortableTabProps): React.JSX.Element {
   const t = useTranslate()
+  const viewer = useLiveTerminalViewer(
+    dragData.tabType === 'terminal' ? tab.id : undefined,
+    nativeChat?.sessionId
+  )
   // Middle-click never closes a pinned tab; its × and menu Close ask first.
   const middleClickCloses = closable && !isPinned
   const naming = useNativeChatNamingFailure(namingFailure)
@@ -248,6 +253,7 @@ export default function SortableTab({
           className="pointer-events-none absolute inset-0 rounded-[calc(var(--radius-md)-1px)] bg-annotation-highlight/10"
         />
       )}
+      {viewer && <LiveTabHighlight viewer={viewer} />}
       <TabLeadingIcon spec={leadingIcon} isActive={isActive} />
       {isEditing ? (
         <TabRenameInput
@@ -329,6 +335,7 @@ export default function SortableTab({
             tabRoot
           ) : (
             <TabHoverCard
+              viewer={viewer}
               title={displayTitle}
               programNameIsProse={identityDetail !== undefined}
               description={fork?.describeSource}

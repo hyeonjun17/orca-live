@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { sameLiveSurface, type LiveView } from './live-presence-surfaces'
 import { pauseLiveSharing, useLivePresence } from './live-presence'
+import { connectedLivePeer } from './live-session-store'
 import type { LiveHost } from './use-live-hosts'
 
 async function openPeerTab(host: string, presence: LivePresence): Promise<void> {
@@ -33,7 +34,7 @@ function activityTitle({ surface, caret }: LivePresence, t: Translate): string {
   }
 }
 
-function peerName(peer: LivePeer, t: Translate): string {
+export function peerName(peer: LivePeer, t: Translate): string {
   return (
     peer.name ||
     (peer.role === 'owner' ? t('live.role.owner', 'Owner') : t('live.role.guest', 'Guest'))
@@ -122,16 +123,17 @@ export function LiveActivityIndicator({ host }: { host: LiveHost }): React.JSX.E
   const t = useTranslate()
   const view = useLivePresence((s) => s[host.key])
   const remote = view?.remote
-  const peer = host.session?.peers.find((p) => p.peerId === remote?.peerId)
-  if (!remote || !peer) {
+  const peer = connectedLivePeer(host.session)
+  if (!peer) {
     return null
   }
-  const { presence } = remote
+  const presence = remote?.peerId === peer.peerId ? remote.presence : null
   return (
     <>
-      {view.local && <PeerCursor view={view.local} presence={presence} peer={peer} />}
+      {presence && view?.local && <PeerCursor view={view.local} presence={presence} peer={peer} />}
       <span
-        data-live-activity={peer.role}
+        data-live-online={peer.role}
+        data-live-activity={presence ? peer.role : undefined}
         className="flex max-w-60 min-w-0 items-center gap-1 text-2xs"
       >
         <span
@@ -139,7 +141,9 @@ export function LiveActivityIndicator({ host }: { host: LiveHost }): React.JSX.E
           style={{ backgroundColor: peerColor(peer.role) }}
         />
         <span className="max-w-16 truncate font-medium text-foreground">{peerName(peer, t)}</span>
-        <span className="truncate">{activityTitle(presence, t)}</span>
+        <span className="truncate">
+          {presence ? activityTitle(presence, t) : t('live.activity.online', 'Online')}
+        </span>
       </span>
     </>
   )
@@ -149,8 +153,8 @@ export function LiveActivityPanel({ host }: { host: LiveHost }): React.JSX.Eleme
   const t = useTranslate()
   const view = useLivePresence((s) => s[host.key])
   const remote = view?.remote
-  const peer = host.session?.peers.find((p) => p.peerId === remote?.peerId)
-  const presence = remote?.presence
+  const peer = connectedLivePeer(host.session)
+  const presence = remote && remote.peerId === peer?.peerId ? remote.presence : null
   const Icon =
     presence?.surface.kind === 'file'
       ? FilePenLine

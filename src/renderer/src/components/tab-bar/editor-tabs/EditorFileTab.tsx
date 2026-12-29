@@ -5,6 +5,7 @@ import { useLatchedOpen } from '@/app-shell/root-surfaces/use-latched-open'
 import { useSortable } from '@dnd-kit/sortable'
 import { TabRenameInput } from '../strip/TabRenameInput'
 import { TabHoverCard } from '../strip/TabHoverCard'
+import { LiveTabHighlight, useLiveFileViewer } from '@/live/LiveTabPresence'
 import { basename } from '@/lib/path'
 import { getEditorDisplayLabel } from '@/store/slices/editor/presentation/editor-labels'
 import { renameFileOnDisk } from '@/lib/editor/file-operations/rename-file'
@@ -61,6 +62,7 @@ export default function EditorFileTab({
     file.tabId ? editorTabWorkspace(unifiedTabsByWorktree, file.tabId) !== file.worktreeId : false
   )
   const worktree = useWorktreeById(file.worktreeId, getOpenFileExecutionHostId(file))
+  const viewer = useLiveFileViewer(file, worktree?.path)
   const repo = useAppStoreKey('repos', (repos) =>
     worktree ? resolveReviewRepository(repos, worktree) : null
   )
@@ -246,6 +248,7 @@ export default function EditorFileTab({
         }
       }}
     >
+      {viewer && <LiveTabHighlight viewer={viewer} />}
       <TabLeadingIcon spec={leadingIcon} isActive={isActive} />
       <span className="mr-1 flex min-w-0 flex-1 items-baseline gap-1">
         {isRenaming ? (
@@ -338,6 +341,7 @@ export default function EditorFileTab({
             tabRoot
           ) : (
             <TabHoverCard
+              viewer={viewer}
               title={`${getEditorDisplayLabel(file, undefined, t)}${placedElsewhere && repo ? ` · ${repo.displayName}` : ''}`}
               programName={customEditor?.title ?? t('tabHoverCard.editor', 'Editor')}
               icon={

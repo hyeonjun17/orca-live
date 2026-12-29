@@ -1,4 +1,5 @@
 import { useChatTabOwner } from '@/runtime/native-chat/naming/structured-conversation-name'
+import { LiveTabPresenceProvider } from '@/live/LiveTabPresence'
 import React, { useCallback, useMemo } from 'react'
 import { useTabStripOverflowNavigation } from './strip/tab-strip-overflow-navigation'
 import { useTabStripDragScrollHandlers } from './strip/tab-strip-drag-scroll'
@@ -204,7 +205,11 @@ function TabBarInner(props: TabBarProps): React.JSX.Element {
     },
     t
   )
-  return <TabStripTooltipProvider>{surface}</TabStripTooltipProvider>
+  return (
+    <TabStripTooltipProvider>
+      <LiveTabPresenceProvider worktreeId={worktreeId}>{surface}</LiveTabPresenceProvider>
+    </TabStripTooltipProvider>
+  )
 }
 
 export default React.memo(TabBarInner)
