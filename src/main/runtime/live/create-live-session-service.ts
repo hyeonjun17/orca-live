@@ -1,6 +1,7 @@
 import type { ClientAdmission } from '../rpc/server/client-admission'
 import type { ClientSockets } from '../rpc/server/client-sockets'
 import type { HostPairingIdentity } from '../rpc/server/pairing/host-pairing-identity'
+import type { OrcaRuntimeService } from '../orca-runtime'
 import { LIVE_PORT, LiveListener } from './live-listener'
 import { registerLiveSessionService } from '../../live/live-service-registry'
 import { LiveSessionService } from '../../live/live-session-service'
@@ -15,7 +16,7 @@ type LiveServerParts = {
 
 /** Joins the live session to the RPC server that carries it. The getters break the parts' cycle. */
 export function createLiveSessionService(
-  runtime: object,
+  runtime: OrcaRuntimeService,
   { identity, admission, sockets, anyPort }: LiveServerParts
 ): LiveSessionService {
   let listener: LiveListener | null = null
@@ -31,11 +32,13 @@ export function createLiveSessionService(
       )
       const serving = await opened.start(host)
       listener = opened
+      runtime.parts.views.remoteDesktopFloor.setLiveSessionActive(true)
       return serving
     },
     stopListening: async () => {
       const closing = listener
       listener = null
+      runtime.parts.views.remoteDesktopFloor.setLiveSessionActive(false)
       await closing?.stop()
     },
     tailnetAddress: () => findTailscaleIPv4(),

@@ -1,4 +1,4 @@
-import { getPaneFitOverrideForPty } from '@/lib/pane-manager/terminal-fit/mobile-fit-overrides'
+import { getFitOverrideForPty } from '@/lib/pane-manager/terminal-fit/mobile-fit-overrides'
 import { readProposedPaneFitDimensions } from '@/lib/pane-manager/terminal-fit/pane-fit'
 import { isPaneAwaitingWebglAddon } from '@/lib/pane-manager/terminal-rendering/pane-webgl-renderer'
 import {
@@ -102,7 +102,7 @@ export function runStructuralReattachAfterWebgl(
     if (!ptyId) {
       return null
     }
-    const override = getPaneFitOverrideForPty(ptyId)
+    const override = getFitOverrideForPty(ptyId)
     return override ? { cols: override.cols, rows: override.rows } : null
   }
   return session.structuralReplayCoordinator.run(

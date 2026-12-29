@@ -10,7 +10,7 @@ export type TerminalResizeEvent = {
 export type PtyLayoutTarget =
   | { kind: 'desktop'; cols: number; rows: number }
   | { kind: 'phone'; cols: number; rows: number; ownerClientId: string }
-  | { kind: 'remote-desktop'; cols: number; rows: number; ownerSubscriptionKey: string }
+  | { kind: 'remote-desktop'; cols: number; rows: number; ownerSubscriptionKey: string | null }
 
 // Increment on successful layout changes so clients reject stale transitions.
 export type PtyLayoutState = PtyLayoutTarget & {

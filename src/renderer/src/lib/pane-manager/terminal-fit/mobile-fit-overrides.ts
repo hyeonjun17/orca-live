@@ -4,42 +4,27 @@ export type FitHoldMode = 'mobile-fit' | 'remote-desktop-fit' | 'desktop-fit'
 
 type FitOverride = {
   mode: 'mobile-fit' | 'remote-desktop-fit'
+  canClaimLiveViewport?: boolean
   cols: number
   rows: number
 }
 
 const overridesByPtyId = new Map<string, FitOverride>()
-const independentDesktops = new Set<string | null>()
+const liveHosts = new Set<string | null>()
 
-function environmentOf(ptyId: string): string | null {
-  return parseRemoteRuntimePtyId(ptyId)?.environmentId ?? null
-}
-
-/** Live desktops measure their own pane. The actual PTY hold still gates resize and control traffic. */
-export function usesIndependentDesktopFit(ptyId: string): boolean {
-  return independentDesktops.size > 0 && independentDesktops.has(environmentOf(ptyId))
-}
-
-export function setIndependentDesktopFit(environmentId: string | null, enabled: boolean): void {
-  if (independentDesktops.has(environmentId) === enabled) {
-    return
-  }
-  if (enabled) {
-    independentDesktops.add(environmentId)
+export function setLiveTerminalHost(environmentId: string | null, active: boolean): void {
+  if (active) {
+    liveHosts.add(environmentId)
   } else {
-    independentDesktops.delete(environmentId)
-  }
-  // An existing pane may already be parked when the session starts or ends.
-  for (const [ptyId, override] of overridesByPtyId) {
-    if (override.mode === 'remote-desktop-fit' && environmentOf(ptyId) === environmentId) {
-      notifyChange({ ptyId, ...override, priorCols: null, priorRows: null })
-    }
+    liveHosts.delete(environmentId)
   }
 }
 
-export function getPaneFitOverrideForPty(ptyId: string): FitOverride | null {
-  const held = getFitOverrideForPty(ptyId)
-  return held?.mode === 'remote-desktop-fit' && usesIndependentDesktopFit(ptyId) ? null : held
+export function isLiveTerminal(ptyId: string): boolean {
+  return (
+    overridesByPtyId.get(ptyId)?.canClaimLiveViewport !== undefined ||
+    (liveHosts.size > 0 && liveHosts.has(parseRemoteRuntimePtyId(ptyId)?.environmentId ?? null))
+  )
 }
 
 // These renderer-only pane IDs never cross replay, so numeric IDs remain valid.
@@ -73,10 +58,21 @@ function notifyChange(event: OverrideChangeEvent): void {
   }
 }
 
-export function setFitOverride(ptyId: string, mode: FitHoldMode, cols: number, rows: number): void {
+export function setFitOverride(
+  ptyId: string,
+  mode: FitHoldMode,
+  cols: number,
+  rows: number,
+  canClaimLiveViewport?: boolean
+): void {
   const prior = overridesByPtyId.get(ptyId) ?? null
   if (mode === 'mobile-fit' || mode === 'remote-desktop-fit') {
-    overridesByPtyId.set(ptyId, { mode, cols, rows })
+    overridesByPtyId.set(ptyId, {
+      mode,
+      cols,
+      rows,
+      ...(canClaimLiveViewport !== undefined && { canClaimLiveViewport })
+    })
   } else {
     overridesByPtyId.delete(ptyId)
   }
@@ -97,7 +93,13 @@ export function replaceFitOverridePtyId(replacedPtyId: string, ptyId: string): v
   }
   // Keep hold across handle rotation until replacement authority arrives; remove unreachable old-handle entries.
   if (!overridesByPtyId.has(ptyId)) {
-    setFitOverride(ptyId, replaced.mode, replaced.cols, replaced.rows)
+    setFitOverride(
+      ptyId,
+      replaced.mode,
+      replaced.cols,
+      replaced.rows,
+      replaced.canClaimLiveViewport
+    )
   }
   setFitOverride(replacedPtyId, 'desktop-fit', replaced.cols, replaced.rows)
 }

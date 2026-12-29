@@ -28,6 +28,7 @@ export type TerminalMultiplexEvent =
   | {
       type: 'fit-override-changed'
       streamId: number
+      canClaimLiveViewport?: boolean
       mode: 'mobile-fit' | 'remote-desktop-fit' | 'desktop-fit'
       cols: number
       rows: number

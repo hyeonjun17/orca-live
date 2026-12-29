@@ -1,7 +1,7 @@
 import type { LiveSubscriptionFrame } from '#shared/live/live-session-contract'
 import { subscribeRuntimeRpc } from '@/runtime/rpc/subscriptions/runtime-rpc-subscribe'
 import { useAppStore } from '@/store/index'
-import { setIndependentDesktopFit } from '@/lib/pane-manager/terminal-fit/mobile-fit-overrides'
+import { setLiveTerminalHost } from '@/lib/pane-manager/terminal-fit/mobile-fit-overrides'
 import { livePresenceChannel } from './live-presence'
 import { subscribeAppStoreKeys } from '@/store/use-app-store-keys'
 import {
@@ -25,7 +25,7 @@ function followHost(host: LiveHostKey): HostFollow {
     .getState()
     .runtimeEnvironments.some((row) => row.id === host && row.source === 'live-session')
   if (joined) {
-    setIndependentDesktopFit(environmentId, true)
+    setLiveTerminalHost(environmentId, true)
   }
   let stopped = false
   let unsubscribe: (() => void) | null = null
@@ -62,7 +62,7 @@ function followHost(host: LiveHostKey): HostFollow {
             return
           }
           if (frame.type === 'state') {
-            setIndependentDesktopFit(environmentId, joined || frame.state.active)
+            setLiveTerminalHost(environmentId, joined || frame.state.active)
             setLiveHostState(host, frame.state)
             presence.state(frame.state, frame.subscriptionId)
           } else if (frame.type === 'presence') {
@@ -90,7 +90,7 @@ function followHost(host: LiveHostKey): HostFollow {
     stop: () => {
       stopped = true
       drop()
-      setIndependentDesktopFit(environmentId, false)
+      setLiveTerminalHost(environmentId, false)
       setLiveHostState(host, null)
     },
     // Keeps the last state meanwhile: an emptied panel would move the button being clicked.

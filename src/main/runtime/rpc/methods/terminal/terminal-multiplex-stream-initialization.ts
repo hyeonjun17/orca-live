@@ -1,3 +1,4 @@
+import { mayDriveTerminal } from '../../../live/live-guest-scope'
 import {
   TerminalStreamOpcode,
   encodeTerminalStreamJson
@@ -161,7 +162,8 @@ export async function initializeMultiplexStream(
     !isMobile &&
     request.client?.id &&
     stream.registeredRemoteDesktopDriver &&
-    stream.pendingRemoteDesktopViewport
+    stream.pendingRemoteDesktopViewport &&
+    mayDriveTerminal(runtime, state.callerScope, stream.terminal)
   ) {
     const viewport = stream.pendingRemoteDesktopViewport
     stream.pendingRemoteDesktopViewport = null

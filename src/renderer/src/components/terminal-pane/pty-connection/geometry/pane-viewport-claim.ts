@@ -1,6 +1,7 @@
 import { isRemoteRuntimePtyId } from '#shared/remote-runtime/remote-runtime-pty-id'
 import {
-  getPaneFitOverrideForPty,
+  getFitOverrideForPty,
+  isLiveTerminal,
   onOverrideChange,
   type OverrideChangeEvent
 } from '@/lib/pane-manager/terminal-fit/mobile-fit-overrides'
@@ -40,7 +41,9 @@ export class PaneViewportClaim {
   claimForUserActivity(input?: string): void {
     const { pane, transport } = this.session
     const currentPtyId = transport.getPtyId()
-    if (!currentPtyId || getPaneFitOverrideForPty(currentPtyId)?.mode !== 'remote-desktop-fit') {
+    const hold = currentPtyId ? getFitOverrideForPty(currentPtyId) : null
+    // Live shares the last resize. Typing, focusing or revealing a tab must not resize it.
+    if (!currentPtyId || hold?.mode !== 'remote-desktop-fit' || isLiveTerminal(currentPtyId)) {
       return
     }
     // Focus reports after SIGWINCH are not ownership claims; otherwise different-grid mirrors steal the viewport forever (#26469).
@@ -84,7 +87,7 @@ export class PaneViewportClaim {
     if (
       this.armedPtyId !== ptyId ||
       this.pending ||
-      getPaneFitOverrideForPty(ptyId)?.mode === 'remote-desktop-fit'
+      getFitOverrideForPty(ptyId)?.mode === 'remote-desktop-fit'
     ) {
       this.arm(ptyId)
     }
@@ -134,7 +137,7 @@ export class PaneViewportClaim {
     if (!isRemoteRuntimePtyId(event.ptyId)) {
       return
     }
-    if (event.mode === 'desktop-fit') {
+    if (event.mode === 'desktop-fit' || isLiveTerminal(event.ptyId)) {
       this.armedPtyId = event.ptyId
       this.pending = false
       return

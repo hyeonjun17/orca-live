@@ -1,11 +1,12 @@
 import { isTerminalPreviewClient } from '../../../../shared/terminal/replay/terminal-preview'
 import { clampTerminalViewport } from '../../../../shared/terminal/viewport/terminal-viewport'
+import { notifyRuntimeListeners } from '../../events/runtime-listener-delivery'
 
 type Viewport = { cols: number; rows: number }
 type Viewer = Viewport & { clientId: string; activity: number }
 type LayoutTarget =
   | ({ kind: 'desktop' } & Viewport)
-  | ({ kind: 'remote-desktop'; ownerSubscriptionKey: string } & Viewport)
+  | ({ kind: 'remote-desktop'; ownerSubscriptionKey: string | null } & Viewport)
 
 export type RemoteDesktopTerminalFloorDependencies = {
   isMobileDriven: (ptyId: string) => boolean
@@ -22,7 +23,10 @@ export type RemoteDesktopTerminalFloorDependencies = {
 export class RemoteDesktopTerminalFloor {
   // Subscriptions own floors so duplicate streams clean up independently.
   private readonly viewers = new Map<string, Map<string, Viewer>>()
-  private readonly owners = new Map<string, string>()
+  // Live retains just the last grid when its writer leaves, with no rights for the old stream.
+  private readonly owners = new Map<string, string | Viewport>()
+  private live = false
+  private readonly liveListeners = new Set<() => void>()
   private readonly hostReclaimTargets = new Map<string, Viewport>()
   // A newer viewer revision must prevent an older host reclaim consuming its target.
   private readonly viewerRevisions = new Map<string, number>()
@@ -31,6 +35,38 @@ export class RemoteDesktopTerminalFloor {
   private activity = 0
 
   constructor(private readonly dependencies: RemoteDesktopTerminalFloorDependencies) {}
+
+  get liveSessionActive(): boolean {
+    return this.live
+  }
+
+  onLiveSessionChange(listener: () => void): () => void {
+    this.liveListeners.add(listener)
+    return () => this.liveListeners.delete(listener)
+  }
+
+  setLiveSessionActive(active: boolean): void {
+    if (this.live === active) {
+      return
+    }
+    this.live = active
+    // Existing desktop streams must enter and leave shared sizing even if the PTY hasn't moved.
+    notifyRuntimeListeners(this.liveListeners, (listener) => listener(), 'live-terminal-fit')
+    if (active) {
+      return
+    }
+    for (const [ptyId, owner] of this.owners) {
+      if (typeof owner !== 'string') {
+        this.owners.delete(ptyId)
+        this.bumpRevision(ptyId)
+        if (this.dependencies.hostShowsTerminal(ptyId)) {
+          void this.applyLayout(ptyId).catch(() => {})
+        } else {
+          this.hostReclaimTargets.delete(ptyId)
+        }
+      }
+    }
+  }
 
   ownerPtyIds(): Iterable<string> {
     return this.owners.keys()
@@ -96,6 +132,9 @@ export class RemoteDesktopTerminalFloor {
 
   getDesktopWidthTarget(ptyId: string): LayoutTarget {
     const owner = this.owners.get(ptyId)
+    if (owner && typeof owner !== 'string') {
+      return { kind: 'remote-desktop', ...owner, ownerSubscriptionKey: null }
+    }
     const target = owner ? (this.viewers.get(ptyId)?.get(owner) ?? null) : null
     return target
       ? {
@@ -141,8 +180,17 @@ export class RemoteDesktopTerminalFloor {
     const viewport = clampTerminalViewport(cols, rows)
     // Register the preview as the next desktop owner without releasing a held phone grid.
     const takeBack = claim && !isTerminalPreviewClient(clientId)
+    // A headless server needs the first desktop's measurement. Later attaches only observe it.
     const claims =
-      claim || (!this.owners.has(ptyId) && this.orphanedOwnerClientIds.get(ptyId) === clientId)
+      claim ||
+      (this.live
+        ? !this.hasLayoutState(ptyId) &&
+          !this.dependencies.hostShowsTerminal(ptyId) &&
+          !isTerminalPreviewClient(clientId)
+        : !this.owners.has(ptyId) && this.orphanedOwnerClientIds.get(ptyId) === clientId)
+    if (this.live && !claims && this.isViewerOwner(ptyId, subscriptionKey)) {
+      return true
+    }
     if (claims) {
       this.ensureHostReclaimTarget(ptyId)
     }
@@ -216,6 +264,11 @@ export class RemoteDesktopTerminalFloor {
     if (viewers.size === 0) {
       this.viewers.delete(ptyId)
     }
+    if (this.live && removedOwnerViewport) {
+      this.owners.set(ptyId, removedOwnerViewport)
+      this.bumpRevision(ptyId)
+      return Promise.resolve(true)
+    }
     if (removedOwnerClientId !== null) {
       // A reconnect replacement stream from the same client retains ownership.
       let successor: { key: string; viewer: Viewer } | null = null
@@ -271,6 +324,9 @@ export class RemoteDesktopTerminalFloor {
     for (const [subscriptionKey, viewer] of viewers) {
       if (viewer.clientId !== clientId) {
         continue
+      }
+      if (this.live && !claim && this.isViewerOwner(ptyId, subscriptionKey)) {
+        return Promise.resolve(true)
       }
       const activity = claim ? ++this.activity : viewer.activity
       viewers.set(subscriptionKey, { ...viewer, ...viewport, activity })

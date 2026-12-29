@@ -23,8 +23,8 @@ export function shouldShowRemoteViewportHeldChip(
   )
 }
 
-// Another desktop or web client owns this PTY's size; typing here also reclaims it.
-export function RemoteViewportHeldChip({ onFitHere }: { onFitHere: () => void }): ReactElement {
+// An explicit Fit here works even when Live preserves the grid across keystrokes.
+export function RemoteViewportHeldChip({ onFitHere }: { onFitHere?: () => void }): ReactElement {
   const t = useTranslate()
   const labelId = useId()
   return (
@@ -41,9 +41,11 @@ export function RemoteViewportHeldChip({ onFitHere }: { onFitHere: () => void })
           'Sized for another window'
         )}
       </span>
-      <Button type="button" variant="default" size="xs" onClick={onFitHere}>
-        {t('auto.components.terminal.pane.RemoteViewportHeldChip.fitHere', 'Fit here')}
-      </Button>
+      {onFitHere && (
+        <Button type="button" variant="default" size="xs" onClick={onFitHere}>
+          {t('auto.components.terminal.pane.RemoteViewportHeldChip.fitHere', 'Fit here')}
+        </Button>
+      )}
     </div>
   )
 }
@@ -56,7 +58,7 @@ export function HeldPaneRemoteViewportChip({
 }: {
   pane: Pick<ManagedPane, 'container' | 'fitAddon'>
   ownerGrid: Grid
-  onFitHere: (paneGrid: Grid) => void
+  onFitHere?: (paneGrid: Grid) => void
 }): ReactElement | null {
   const [paneGrid, setPaneGrid] = useState(() => proposePaneGrid(pane))
   useEffect(() => {
@@ -72,7 +74,7 @@ export function HeldPaneRemoteViewportChip({
   if (!paneGrid || !shouldShowRemoteViewportHeldChip('remote-desktop-fit', ownerGrid, paneGrid)) {
     return null
   }
-  return <RemoteViewportHeldChip onFitHere={() => onFitHere(paneGrid)} />
+  return <RemoteViewportHeldChip onFitHere={onFitHere && (() => onFitHere(paneGrid))} />
 }
 
 function proposePaneGrid(pane: Pick<ManagedPane, 'fitAddon'>): Grid | null {

@@ -5,7 +5,8 @@ import {
   type ScrollState
 } from '../terminal-scroll/pane-scroll-snapshot'
 import { isManagedPaneDisplayNone } from './pane-display-visibility'
-import { getPaneFitOverrideForPty } from './mobile-fit-overrides'
+import { getFitOverrideForPty, isLiveTerminal } from './mobile-fit-overrides'
+import { flushTerminalOutput } from '../terminal-output/pane-terminal-output-scheduler'
 import {
   armPaneFitContinuationRetry,
   clearPaneFitContinuationRetry
@@ -51,7 +52,7 @@ export function readProposedPaneFitDimensions(
   pane: ManagedPane
 ): { cols: number; rows: number } | null {
   const ptyId = pane.container?.dataset?.ptyId
-  const override = ptyId ? getPaneFitOverrideForPty(ptyId) : null
+  const override = ptyId ? getFitOverrideForPty(ptyId) : null
   const measurable = canMeasurePaneForFit(pane)
   if (!measurable && !override) {
     return null
@@ -70,6 +71,29 @@ function canPreserveScrollIntentForFit(pane: ManagedPane): boolean {
   // Split/reparent owns a delayed scroll restore; restoring here would fight it.
   const internal = pane as ManagedPaneInternal
   return !internal.pendingSplitScrollState && !internal.pendingReparentScrollRestore
+}
+
+const scaledScreens = new WeakMap<ManagedPane['terminal'], HTMLElement>()
+
+// Scale only the drawn grid. FitAddon must keep measuring the unscaled pane
+// so a later explicit resize always sends its real dimensions to the PTY.
+function fitSharedScreen(pane: ManagedPane, grid: { cols: number; rows: number } | null): void {
+  const prior = scaledScreens.get(pane.terminal)
+  const available = grid && getProposedPaneDimensions(pane)
+  const scale =
+    grid && available ? Math.min(1, available.cols / grid.cols, available.rows / grid.rows) : 1
+  if (scale > 0 && scale < 1) {
+    const screen = prior ?? pane.terminal.element?.querySelector<HTMLElement>('.xterm-screen')
+    if (screen) {
+      screen.style.transformOrigin = 'top left'
+      screen.style.scale = String(scale)
+      scaledScreens.set(pane.terminal, screen)
+    }
+  } else if (prior) {
+    prior.style.scale = ''
+    prior.style.transformOrigin = ''
+    scaledScreens.delete(pane.terminal)
+  }
 }
 
 function performSafeFit(pane: ManagedPane): boolean {
@@ -96,11 +120,18 @@ function performSafeFit(pane: ManagedPane): boolean {
     shouldRestoreScroll = true
   }
   try {
-    // Passive desktop panes must preserve the mobile owner’s PTY grid.
+    // Passive desktop panes must preserve the shared PTY grid.
     const ptyId = pane.container?.dataset?.ptyId
-    const override = ptyId ? getPaneFitOverrideForPty(ptyId) : null
+    const override = ptyId ? getFitOverrideForPty(ptyId) : null
+    const shared = ptyId && override?.mode === 'remote-desktop-fit' && isLiveTerminal(ptyId)
+    fitSharedScreen(pane, shared ? override : null)
     if (override) {
       if (pane.terminal.cols !== override.cols || pane.terminal.rows !== override.rows) {
+        if (shared) {
+          // xterm drains its parser before resize, but it cannot see bytes still
+          // queued by the pane's renderer. Hand those over at their original width.
+          flushTerminalOutput(pane.terminal)
+        }
         if (canPreserveScrollIntentForFit(pane)) {
           captureScrollForFit()
         }

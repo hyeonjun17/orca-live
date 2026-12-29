@@ -4,10 +4,12 @@ import type { PhoneFitMemory } from './phone-fit-memory'
 import type { PhoneViewers } from './phone-viewers'
 import type { RemoteDesktopTerminalFloor } from './remote-desktop-terminal-floor'
 import type { TerminalLayouts } from './terminal-layouts'
+import type { TerminalSizeEvents } from './terminal-size-events'
 import type { TerminalSizeHost } from './terminal-size-host'
 import type { TerminalSizeRecords } from './terminal-size-records'
 
 type DesktopPaneSizeParts = {
+  events: TerminalSizeEvents
   records: TerminalSizeRecords
   phones: PhoneViewers
   phoneFits: PhoneFitMemory
@@ -42,6 +44,8 @@ export class DesktopPaneSizes {
     this.host.resizeHeadlessTerminal(ptyId, cols, rows)
     phoneFits.notePaneGrid(ptyId, cols, rows)
     this.refresh(ptyId, cols, rows)
+    // Local IPC bypasses TerminalLayouts. Even view-only streams must parse output at the new width.
+    this.parts.events.notifyFit(ptyId, 'desktop-fit', cols, rows)
   }
 
   // Fresh pane measurements update restore baselines without resizing, bypassing cascade suppression and override-echo filtering.

@@ -15,12 +15,11 @@ export function denyLiveGuestMethod(methodName: string): string | null {
     : null
 }
 
-/** Full control includes the owner's terminals, but keeps their viewport under their control. */
+/** The person who can type in a terminal can also set its shared PTY size. */
 export function mayDriveTerminal(
   runtime: object,
   scope: RpcCallerScope | undefined,
-  terminal: string | undefined,
-  action: 'control' | 'viewport' = 'control'
+  terminal: string | undefined
 ): boolean {
   if (scope?.kind !== 'live-guest') {
     return true
@@ -29,10 +28,14 @@ export function mayDriveTerminal(
   if (!terminal?.trim() || !access || access === 'view') {
     return false
   }
-  return (
-    (access === 'full' && action === 'control') ||
-    pairedCreatorOfTerminal(terminal) === scope.seatId
-  )
+  return access === 'full' || pairedCreatorOfTerminal(terminal) === scope.seatId
+}
+
+export function onLiveGuestAccessChange(
+  runtime: object,
+  listener: () => void
+): (() => void) | undefined {
+  return liveSessionServiceOf(runtime)?.onGuestAccessChange(listener)
 }
 
 const field = (params: unknown, key: string): unknown =>
@@ -64,16 +67,12 @@ export function refuseLiveGuestCall(
     return null
   }
   const terminal = field(params, 'terminal')
-  const action =
-    methodName === 'terminal.updateViewport' || methodName === 'terminal.resizeForClient'
-      ? 'viewport'
-      : 'control'
-  return typeof terminal === 'string' && mayDriveTerminal(runtime, scope, terminal, action)
+  return typeof terminal === 'string' && mayDriveTerminal(runtime, scope, terminal)
     ? null
     : NOT_YOURS
 }
 
-/** A guest's view never sizes the owner's terminal or counts as a phone's. */
+/** Viewers follow the shared grid. A Live guest is always a desktop. */
 export function liveGuestTerminalView<
   T extends {
     terminal: string
@@ -87,8 +86,6 @@ export function liveGuestTerminalView<
   return {
     ...request,
     ...(request.client ? { client: { ...request.client, type: 'desktop' } } : {}),
-    ...(mayDriveTerminal(runtime, scope, request.terminal, 'viewport')
-      ? {}
-      : { viewport: undefined })
+    ...(mayDriveTerminal(runtime, scope, request.terminal) ? {} : { viewport: undefined })
   }
 }

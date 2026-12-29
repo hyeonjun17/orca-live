@@ -30,8 +30,15 @@ async function liveRuntime() {
   const views = {
     getDriver: () => ({ kind: 'desktop' }),
     isHostPaneTerminalQueryOwner: () => false,
-    updateRemoteDesktopViewer: (ptyId: string) => {
-      resized.push(ptyId)
+    updateRemoteDesktopViewer: (
+      ptyId: string,
+      _key: string,
+      _id: string,
+      cols: number,
+      rows: number,
+      claim: boolean
+    ) => {
+      resized.push(`${ptyId}:${cols}x${rows}:${claim ? 'claim' : 'resize'}`)
       return true
     }
   }
@@ -74,6 +81,7 @@ function multiplexed({ runtime }: Live, callerScope: RpcCallerScope | undefined,
     ptyId: `pty-${terminal}`,
     client: DESKTOP,
     isMobile: false,
+    supportsDesktopViewportClaims: true,
     inputSessionId: null,
     unsequencedInputTail: Promise.resolve(),
     desktopClaimTail: Promise.resolve(true)
@@ -103,6 +111,7 @@ function subscribed({ runtime }: Live, callerScope: RpcCallerScope | undefined, 
     ptyId: `pty-${terminal}`,
     clientId: DESKTOP.id,
     isMobile: false,
+    supportsDesktopViewportClaims: true,
     registerBinaryStreamHandler: (_id: number, handler: typeof receive) => {
       receive = handler
       return () => {}
@@ -143,22 +152,25 @@ describe.each([
     expect(live.resized).toEqual([])
   })
 
-  it('lets Full type on the same owner stream without resizing it, then stops on downgrade', async () => {
+  it('lets Full resize and type on an existing owner stream, dropping queued changes on downgrade', async () => {
     const live = await liveRuntime()
     const send = open(live, live.scope, OWNERS)
     const type = (text: string) => send(TerminalStreamOpcode.Input, encodeTerminalStreamText(text))
     type('before')
+    send(TerminalStreamOpcode.ClaimViewport, SIZE)
     live.service.setGuestAccess('full')
     type('shared')
     send(TerminalStreamOpcode.Resize, SIZE)
     send(TerminalStreamOpcode.ClaimViewport, SIZE)
     await settle()
     type('queued')
+    send(TerminalStreamOpcode.Resize, SIZE)
+    send(TerminalStreamOpcode.ClaimViewport, SIZE)
     live.service.setGuestAccess('work')
     type('personal')
     await settle()
     expect(live.written).toEqual([`${OWNERS}:shared`])
-    expect(live.resized).toEqual([])
+    expect(live.resized).toEqual([`pty-${OWNERS}:40x10:resize`, `pty-${OWNERS}:40x10:claim`])
   })
 
   it('reach the guest’s own terminal only while the owner allows work', async () => {
@@ -210,7 +222,7 @@ describe('a live guest’s terminal calls', () => {
     expect(refused('terminal.create', { navigation: 'caller' })).toBe(false)
   })
 
-  it('allows Full to control a named owner terminal but never session settings or its viewport', async () => {
+  it('allows Full to control a named owner terminal and its size but not session settings', async () => {
     const { runtime, service, scope } = await liveRuntime()
     service.setGuestAccess('full')
     const denied = (method: string, terminal?: string) =>
@@ -218,12 +230,14 @@ describe('a live guest’s terminal calls', () => {
     expect(denied('terminal.send', OWNERS)).toBe(false)
     expect(denied('terminal.close', OWNERS)).toBe(false)
     expect(denied('terminal.close')).toBe(true)
-    expect(denied('terminal.resizeForClient', OWNERS)).toBe(true)
+    expect(denied('terminal.resizeForClient', OWNERS)).toBe(false)
+    expect(denied('terminal.updateViewport', OWNERS)).toBe(false)
     expect(denied('terminal.updateViewport', GUESTS)).toBe(false)
     expect(denied('live.stop', OWNERS)).toBe(true)
     expect(denied('live.setGuestAccess', OWNERS)).toBe(true)
     service.setGuestAccess('work')
     expect(denied('terminal.close', OWNERS)).toBe(true)
+    expect(denied('terminal.updateViewport', OWNERS)).toBe(true)
     expect(denied('terminal.send', GUESTS)).toBe(false)
   })
 
@@ -238,8 +252,8 @@ describe('a live guest’s terminal calls', () => {
     ).not.toBeNull()
   })
 
-  it('open the owner’s terminal without a size or a phone’s claim on it', async () => {
-    const { runtime, scope } = await liveRuntime()
+  it('shares desktop geometry only for a terminal the guest can control', async () => {
+    const { runtime, scope, service } = await liveRuntime()
     const request = {
       terminal: OWNERS,
       client: { id: 'x', type: 'mobile' },
@@ -251,6 +265,11 @@ describe('a live guest’s terminal calls', () => {
       viewport: undefined
     })
     expect(liveGuestTerminalView(runtime, undefined, request)).toBe(request)
+    service.setGuestAccess('full')
+    expect(liveGuestTerminalView(runtime, scope, request)).toEqual({
+      ...request,
+      client: { id: 'x', type: 'desktop' }
+    })
   })
 
   it('require control of every live terminal in the tab, including splits', async () => {

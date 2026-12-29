@@ -87,20 +87,42 @@ const useEnglish = (page: Page): Promise<unknown> =>
       .updateSettings({ uiLanguage: 'en', sidebarSectionsIntro: 'dismissed' })
   )
 
-// Read the rendered xterm and the grid that this pane alone can fit.
-async function terminalGrid(page: Page): Promise<string | null> {
+// Use the same row/column order as stty size.
+async function terminalGrid(page: Page, proposed = false): Promise<string | null> {
   const tabId = await resolveActiveTabId(page)
-  return page.evaluate((id) => {
-    const pane = id && window.__paneManagers?.get(id)?.getActivePane()
-    if (!pane) {
-      return null
-    }
-    const proposed = pane.fitAddon.proposeDimensions()
-    const { cols, rows } = pane.terminal
-    return proposed && cols === proposed.cols && rows === proposed.rows && cols > 2 && rows > 1
-      ? `${cols}x${rows}`
-      : null
-  }, tabId)
+  return page.evaluate(
+    ({ id, proposed }) => {
+      const pane = id && window.__paneManagers?.get(id)?.getActivePane()
+      if (!pane) {
+        return null
+      }
+      const grid = proposed ? pane.fitAddon.proposeDimensions() : pane.terminal
+      return grid && grid.cols > 2 && grid.rows > 1 ? `${grid.rows} ${grid.cols}` : null
+    },
+    { id: tabId, proposed }
+  )
+}
+
+async function resizeDesktop(page: Page, width: number, height: number): Promise<string> {
+  const before = await terminalGrid(page, true)
+  await page.setViewportSize({ width, height })
+  await expect
+    .poll(async () => {
+      const grid = await terminalGrid(page, true)
+      return grid && grid !== before
+    })
+    .toBe(true)
+  const grid = await terminalGrid(page, true)
+  if (!grid) {
+    throw new Error('Missing terminal geometry after resize')
+  }
+  return grid
+}
+
+// A hidden test window cannot receive native focus. Only emulate it inside Chromium.
+async function emulateFocus(page: Page): Promise<void> {
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('Emulation.setFocusEmulationEnabled', { enabled: true })
 }
 
 const statusButton = (page: Page) => page.locator('[data-live-session-status]')
@@ -162,6 +184,9 @@ test('a guest joins from an invite link and works only once the owner allows it'
       .first()
       .hover({ position: { x: 120, y: 90 } })
     await expect(guestPage.locator('[data-live-cursor="owner"] svg')).toBeVisible()
+    // Local owner resizes bypass the server's remote-desktop layout queue.
+    const localGrid = await resizeDesktop(orcaPage, 1480, 850)
+    await expect.poll(() => terminalGrid(guestPage)).toBe(localGrid)
     await focusActiveTerminalInput(orcaPage)
     await orcaPage.keyboard.type('echo from-A')
     await expect.poll(() => getTerminalContent(guestPage)).toContain('from-A')
@@ -279,6 +304,7 @@ test('a paired desktop invites another desktop to work on a separate server', as
     owner = await launchPairedElectronClient({ pairingUrl: serve.ready }, testInfo, 'Workstation A')
     const a = owner.page
     await a.setViewportSize({ width: 1680, height: 960 })
+    await emulateFocus(a)
     await useEnglish(a)
     const openWorkspace = async (page: Page): Promise<void> => {
       await page.waitForFunction(
@@ -297,14 +323,37 @@ test('a paired desktop invites another desktop to work on a separate server', as
         state.setActiveWorktree(id, wt.hostId)
       }, workspace)
     }
+    const link = await startLocalSession(a, owner.environmentId)
     await openWorkspace(a)
     await expect.poll(() => getTerminalContent(a), { timeout: 15_000 }).toMatch(/\S/)
-    await expect.poll(() => terminalGrid(a)).not.toBeNull()
-    const originalOwnerGrid = await terminalGrid(a)
-    const link = await startLocalSession(a, owner.environmentId)
+    const listedTerminals = await host.call<{ terminals: { handle: string }[] }>('terminal.list', {
+      worktree: `id:${workspace}`
+    })
+    // Send from the workstation without a viewport, so typing in a desktop cannot repair a missed resize.
+    const checkPty = async (label: string, grid: string) => {
+      if (process.platform === 'win32') {
+        return
+      }
+      await host.call('terminal.send', {
+        terminal: listedTerminals.result.terminals[0]!.handle,
+        text: `echo "${label}-$(stty size)"`,
+        enter: true
+      })
+      await expect.poll(() => getTerminalContent(a)).toContain(`${label}-${grid}`)
+    }
+    const initialGrid = await terminalGrid(a, true)
+    if (!initialGrid) {
+      throw new Error('Missing initial terminal geometry')
+    }
+    await expect.poll(() => terminalGrid(a)).toBe(initialGrid)
+    await checkPty('initial', initialGrid)
+    const originalOwnerGrid = await resizeDesktop(a, 1560, 900)
+    await expect.poll(() => terminalGrid(a)).toBe(originalOwnerGrid)
+    await checkPty('solo', originalOwnerGrid)
     guest = await launchGuestApp(testInfo)
     const b = guest.page
     await b.setViewportSize({ width: 1320, height: 770 })
+    await emulateFocus(b)
     await useEnglish(b)
     await guest.app.evaluate(
       ({ app }, url) => app.emit('open-url', { preventDefault: () => {} }, url),
@@ -316,18 +365,10 @@ test('a paired desktop invites another desktop to work on a separate server', as
     await b.keyboard.press('Escape')
     await openWorkspace(b)
     await expect(b.locator('[data-live-cursor="owner"]')).toBeVisible({ timeout: 15_000 })
-    await focusActiveTerminalInput(a)
-    await a.keyboard.type('echo live-workstation')
-    await expect.poll(() => getTerminalContent(b)).toContain('live-workstation')
-    await expect.poll(() => terminalGrid(b)).not.toBeNull()
-    const originalGuestGrid = await terminalGrid(b)
-    expect(originalGuestGrid).not.toBe(originalOwnerGrid)
-    await expect(b.getByText('Sized for another window')).toHaveCount(0)
-    await b.setViewportSize({ width: 1870, height: 1040 })
-    await expect.poll(() => terminalGrid(b)).toMatch(/^\d+x\d+$/)
-    const largerGuestGrid = await terminalGrid(b)
-    expect(largerGuestGrid).not.toBe(originalGuestGrid)
-    expect(await terminalGrid(a)).toBe(originalOwnerGrid)
+    await expect.poll(() => terminalGrid(b)).toBe(originalOwnerGrid)
+    expect(await resizeDesktop(b, 1870, 1040)).not.toBe(originalOwnerGrid)
+    await checkPty('watching', originalOwnerGrid)
+    await expect.poll(() => terminalGrid(b)).toBe(originalOwnerGrid)
 
     await statusButton(b).click()
     await b.getByRole('button', { name: 'Ask to Work' }).click()
@@ -345,25 +386,44 @@ test('a paired desktop invites another desktop to work on a separate server', as
     await a.getByRole('button', { name: 'Full control', exact: true }).click()
     await expect(b.getByText('Full control', { exact: true })).toBeVisible()
     await b.keyboard.press('Escape')
+    const guestGrid = await resizeDesktop(b, 1360, 790)
+    expect(guestGrid).not.toBe(originalOwnerGrid)
+    await expect.poll(() => terminalGrid(a)).toBe(guestGrid)
+    await expect.poll(() => terminalGrid(b)).toBe(guestGrid)
+    await checkPty('shared', guestGrid)
+    await a.keyboard.press('Escape')
+    await focusActiveTerminalInput(a)
+    await a.keyboard.type('echo live-workstation')
+    await expect.poll(() => getTerminalContent(b)).toContain('live-workstation')
+    // Typing on a smaller or larger desktop must not silently resize the running program.
+    await expect.poll(() => terminalGrid(a)).toBe(guestGrid)
+    await expect.poll(() => terminalGrid(b)).toBe(guestGrid)
     await focusActiveTerminalInput(b)
     await b.keyboard.type('-shared')
     await expect.poll(() => getTerminalContent(a)).toContain('live-workstation-shared')
-    expect(await terminalGrid(a)).toBe(originalOwnerGrid)
-    await a.setViewportSize({ width: 1470, height: 830 })
-    await expect.poll(() => terminalGrid(a)).not.toBeNull()
-    expect(await terminalGrid(a)).not.toBe(originalOwnerGrid)
+    await expect.poll(() => terminalGrid(a)).toBe(guestGrid)
+    const ownerGrid = await resizeDesktop(a, 1470, 830)
+    await expect.poll(() => terminalGrid(b)).toBe(ownerGrid)
+    await expect.poll(() => terminalGrid(a)).toBe(ownerGrid)
+    // Withdraw control while the guest holds the grid. Keep the last size without its write rights.
+    const lastGuestGrid = await resizeDesktop(b, 1520, 940)
+    await expect.poll(() => terminalGrid(a)).toBe(lastGuestGrid)
+    await statusButton(a).click()
     await a.getByRole('button', { name: 'Work', exact: true }).click()
     await statusButton(b).click()
     await expect(b.getByText('Work', { exact: true })).toBeVisible()
     await b.keyboard.press('Escape')
+    await expect.poll(() => terminalGrid(a)).toBe(lastGuestGrid)
+    await expect.poll(() => terminalGrid(b)).toBe(lastGuestGrid)
+    await resizeDesktop(b, 1640, 860)
     await focusActiveTerminalInput(b)
     await b.keyboard.type('-blocked')
     await a.keyboard.press('Escape')
     await focusActiveTerminalInput(a)
     await a.keyboard.type('-owner')
     await expect.poll(() => getTerminalContent(b)).toContain('live-workstation-shared-owner')
-    expect(await terminalGrid(b)).toBe(largerGuestGrid)
-    await expect(b.getByText('Sized for another window')).toHaveCount(0)
+    await expect.poll(() => terminalGrid(a)).toBe(lastGuestGrid)
+    await expect.poll(() => terminalGrid(b)).toBe(lastGuestGrid)
     await b.keyboard.press('ControlOrMeta+t')
     await expect(b.locator('[data-testid="sortable-tab"]')).toHaveCount(2, { timeout: 15_000 })
     await expect.poll(() => getTerminalContent(b)).toMatch(/\S/)
@@ -373,9 +433,9 @@ test('a paired desktop invites another desktop to work on a separate server', as
     await expect(a.locator('[data-live-peer-detail="guest"]')).toContainText('guest-workstation')
     await a.getByRole('button', { name: 'Go to tab' }).click()
     await expect.poll(() => getTerminalContent(a)).toContain('guest-workstation')
-    await expect.poll(() => terminalGrid(a)).not.toBeNull()
-    expect(await terminalGrid(a)).not.toBe(largerGuestGrid)
-    expect(await terminalGrid(b)).toBe(largerGuestGrid)
+    const personalGrid = await resizeDesktop(b, 1280, 820)
+    await expect.poll(() => terminalGrid(a)).toBe(personalGrid)
+    await expect.poll(() => terminalGrid(b)).toBe(personalGrid)
 
     await b.getByText('pair.ts', { exact: true }).first().click()
     const editor = (page: Page) => page.locator('.monaco-editor:visible .view-lines').first()

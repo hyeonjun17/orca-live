@@ -156,7 +156,8 @@ export class TerminalLayouts {
       const windowShows = this.host.windowShows(ptyId)
       if (target.kind === 'desktop') {
         records.rendererSizes.delete(ptyId)
-        if (windowShows) {
+        // A desktop handoff only refits this pane. Suppression would drop the end of a window drag.
+        if (windowShows && prev?.kind !== 'remote-desktop') {
           records.suppressResizesForMs(DESKTOP_FIT_RESIZE_SUPPRESSION_MS)
         }
       }

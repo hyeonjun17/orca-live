@@ -39,12 +39,10 @@ export function registerTerminalSubscribeBinaryControlFrames(
     return () => {}
   }
   let inputTail: Promise<unknown> = Promise.resolve()
+  const canDrive = () =>
+    !controls.isClosed() && mayDriveTerminal(runtime, args.callerScope, params.terminal)
   return registerBinaryStreamHandler(streamId, (frame) => {
-    const action = frame.opcode === TerminalStreamOpcode.Input ? 'control' : 'viewport'
-    if (
-      controls.isClosed() ||
-      !mayDriveTerminal(runtime, args.callerScope, params.terminal, action)
-    ) {
+    if (!canDrive()) {
       return
     }
     if (frame.opcode === TerminalStreamOpcode.Input) {
@@ -61,9 +59,8 @@ export function registerTerminalSubscribeBinaryControlFrames(
         .then(() => claimTail)
         .then(async (claimed) => {
           if (
-            controls.isClosed() ||
+            !canDrive() ||
             !claimed ||
-            !mayDriveTerminal(runtime, args.callerScope, params.terminal) ||
             isTerminalInputLockedForClient(runtime, ptyId, params.client)
           ) {
             return
@@ -103,16 +100,18 @@ export function registerTerminalSubscribeBinaryControlFrames(
           controls.getDesktopClaimTail(),
           supportsDesktopViewportClaims,
           () =>
-            updateViewportForClient(
-              runtime,
-              ptyId,
-              remoteDesktopSubscriptionKey,
-              params.client!,
-              { cols, rows },
-              'desktop',
-              'register',
-              !supportsDesktopViewportClaims
-            )
+            canDrive()
+              ? updateViewportForClient(
+                  runtime,
+                  ptyId,
+                  remoteDesktopSubscriptionKey,
+                  params.client!,
+                  { cols, rows },
+                  'desktop',
+                  'register',
+                  !supportsDesktopViewportClaims
+                )
+              : Promise.resolve({ applied: false })
         )
       )
       return
@@ -130,29 +129,20 @@ export function registerTerminalSubscribeBinaryControlFrames(
       const cols = viewport.cols
       const rows = viewport.rows
       controls.setRegisteredRemoteDesktopDriver()
+      const claim = () =>
+        canDrive() &&
+        runtime.parts.views.updateRemoteDesktopViewer(
+          ptyId,
+          remoteDesktopSubscriptionKey,
+          clientId,
+          cols,
+          rows,
+          true
+        )
       controls.setDesktopClaimTail(
         controls
           .getDesktopClaimTail()
-          .then(
-            () =>
-              runtime.parts.views.updateRemoteDesktopViewer(
-                ptyId,
-                remoteDesktopSubscriptionKey,
-                clientId,
-                cols,
-                rows,
-                true
-              ),
-            () =>
-              runtime.parts.views.updateRemoteDesktopViewer(
-                ptyId,
-                remoteDesktopSubscriptionKey,
-                clientId,
-                cols,
-                rows,
-                true
-              )
-          )
+          .then(claim, claim)
           .catch(() => false)
       )
     }

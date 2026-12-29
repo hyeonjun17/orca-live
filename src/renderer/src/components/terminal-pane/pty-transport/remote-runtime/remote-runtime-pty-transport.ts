@@ -106,7 +106,8 @@ import type { RemoteRuntimePtyRecoveryPhase } from './recovery/remote-runtime-pt
 import { createNonSecureContextUuid as createBrowserUuid } from '../../../../../../shared/identifiers/non-secure-context-uuid'
 import {
   replaceFitOverridePtyId,
-  setFitOverride
+  setFitOverride,
+  isLiveTerminal
 } from '@/lib/pane-manager/terminal-fit/mobile-fit-overrides'
 import { replaceDriverPtyId, setDriverForPty } from '@/lib/pane-manager/mobile-driver-state'
 import {
@@ -346,6 +347,11 @@ export function createRemoteRuntimePtyTransport(
     clientId,
     inputBlocked
   )
+  // RPC fallback must preserve the same shared grid as streamed Live input.
+  const viewportForInput = () =>
+    viewport.wanted && !(bound.ptyId && isLiveTerminal(bound.ptyId))
+      ? { viewport: viewport.wanted, claimViewport: true as const }
+      : {}
   let savedOriginOptions: Promise<{ resumeOrigin?: 'saved' }> | undefined
   const creation = new TerminalCreation(
     runtimeEnvironmentId,
@@ -1224,7 +1230,7 @@ export function createRemoteRuntimePtyTransport(
             terminal: targetHandle,
             text: chunk,
             client: { id: clientId, type: 'desktop' },
-            ...(viewport.wanted ? { viewport: viewport.wanted, claimViewport: true as const } : {})
+            ...viewportForInput()
           })
         )
         if (result.send.accepted !== true) {
@@ -1303,7 +1309,7 @@ export function createRemoteRuntimePtyTransport(
       terminal: targetHandle,
       text,
       client: { id: clientId, type: 'desktop' },
-      ...(viewport.wanted ? { viewport: viewport.wanted, claimViewport: true as const } : {})
+      ...viewportForInput()
     })
     void (
       queryReply
@@ -2246,13 +2252,28 @@ export function createRemoteRuntimePtyTransport(
           }
         },
         onFitOverrideChanged: (event) => {
-          // Why: desktop-fit answers our claim (its grid is the host's target, not ours); a hold means a peer owns it.
-          if (event.mode !== 'desktop-fit') {
-            viewport.peerTookOver()
-          }
           if (isCurrentSubscription() && subscribedPtyId) {
+            // A Live resize changes the PTY for every viewer, including the sender.
+            // Releasing the sender to FitAddon here would let its next local layout
+            // overtake output that still belongs to the confirmed grid.
+            const mode =
+              event.mode === 'desktop-fit' &&
+              event.canClaimLiveViewport !== undefined &&
+              event.cols > 0 &&
+              event.rows > 0
+                ? 'remote-desktop-fit'
+                : event.mode
+            if (mode !== 'desktop-fit') {
+              viewport.peerTookOver()
+            }
             streamLink.noteGridHold(generation)
-            setFitOverride(subscribedPtyId, event.mode, event.cols, event.rows)
+            setFitOverride(
+              subscribedPtyId,
+              mode,
+              event.cols,
+              event.rows,
+              event.canClaimLiveViewport
+            )
           }
         },
         onDriverChanged: (driver) => {

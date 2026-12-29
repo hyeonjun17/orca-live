@@ -1,5 +1,6 @@
+import { mayDriveTerminal } from '../../../live/live-guest-scope'
 import { sendMobileResizeRestream } from './terminal-snapshot-publication'
-import { updateViewportForClient } from './terminal-viewport-update'
+import { subscribeDesktopFit, updateViewportForClient } from './terminal-viewport-update'
 import {
   isMultiplexStreamAttached,
   type MultiplexSubscribeRequest,
@@ -18,38 +19,25 @@ export function activateMultiplexStream(
   const { ptyId } = stream
   const { isMobile, size } = published
   if (!isMobile) {
-    stream.unsubscribeFit = runtime.parts.views.subscribeToFitOverrideChanges(ptyId, (event) => {
-      const mode =
-        event.mode === 'mobile-fit'
-          ? event.mode
-          : (runtime.parts.views.getRemoteDesktopFitHold(ptyId, stream.remoteDesktopSubscriptionKey)
-              .mode ?? 'desktop-fit')
-      emit({
-        type: 'fit-override-changed',
-        streamId: request.streamId,
-        mode,
-        cols: event.cols,
-        rows: event.rows
-      })
-    })
+    stream.unsubscribeFit = subscribeDesktopFit(
+      state,
+      ptyId,
+      stream.remoteDesktopSubscriptionKey,
+      stream.terminal,
+      (fit) => {
+        // This is the desktop's resize boundary. Drain bytes painted at the old
+        // width before announcing the new one, including local host resizes.
+        stream.outputBatcher.flush()
+        emit({ type: 'fit-override-changed', streamId: request.streamId, ...fit })
+      },
+      size
+    )
     stream.unsubscribeDriver = runtime.parts.views.subscribeToDriverChanges(ptyId, (driver) => {
       emit({
         type: 'driver-changed',
         streamId: request.streamId,
         driver
       })
-    })
-    const fitOverride = runtime.parts.views.getTerminalFitOverride(ptyId)
-    const desktopHold = runtime.parts.views.getRemoteDesktopFitHold(
-      ptyId,
-      stream.remoteDesktopSubscriptionKey
-    ) ?? { mode: 'desktop-fit' as const, cols: size?.cols ?? 0, rows: size?.rows ?? 0 }
-    emit({
-      type: 'fit-override-changed',
-      streamId: request.streamId,
-      mode: fitOverride?.mode ?? desktopHold.mode,
-      cols: fitOverride?.cols ?? desktopHold.cols,
-      rows: fitOverride?.rows ?? desktopHold.rows
     })
     emit({
       type: 'driver-changed',
@@ -103,7 +91,8 @@ export function activateMultiplexStream(
     !stream.isMobile &&
     stream.client?.id &&
     stream.registeredRemoteDesktopDriver &&
-    stream.pendingRemoteDesktopViewport
+    stream.pendingRemoteDesktopViewport &&
+    mayDriveTerminal(runtime, state.callerScope, stream.terminal)
   ) {
     const viewport = stream.pendingRemoteDesktopViewport
     stream.pendingRemoteDesktopViewport = null

@@ -183,6 +183,9 @@ export abstract class RemoteRuntimeTerminalResponseController extends RemoteRunt
       }
       stream.callbacks.onFitOverrideChanged?.({
         mode: event.mode,
+        ...(typeof event.canClaimLiveViewport === 'boolean' && {
+          canClaimLiveViewport: event.canClaimLiveViewport
+        }),
         cols: event.cols,
         rows: event.rows
       })

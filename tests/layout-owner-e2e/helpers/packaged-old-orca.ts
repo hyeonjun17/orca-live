@@ -116,7 +116,7 @@ export async function launchPackagedPairedClient(args: {
     })
     app = await electron.launch({
       executablePath: args.executablePath,
-      args: [],
+      args: getElectronIsolatedKeychainArgs(),
       env: {
         ...homeIsolation.env,
         NODE_ENV: 'production',

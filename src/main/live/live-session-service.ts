@@ -60,6 +60,7 @@ export class LiveSessionService {
   private session: Session | null = null
   private changing: Promise<unknown> = Promise.resolve()
   private readonly followers = new Set<Follower>()
+  private readonly accessListeners = new Set<() => void>()
   private readonly seatSockets = new Map<string, number>()
   private readonly seatNames = new Map<string, string>()
 
@@ -122,14 +123,22 @@ export class LiveSessionService {
     return this.invites()
   }
 
+  onGuestAccessChange(listener: () => void): () => void {
+    this.accessListeners.add(listener)
+    return () => this.accessListeners.delete(listener)
+  }
+
   setGuestAccess(access: LiveGuestAccess | null, guestId?: string): LiveGuestAccess {
     const session = this.required()
     // A delayed approval must not grant access to a replacement guest.
     if (guestId !== undefined && guestId !== session.guest.seatId) {
       throw new Error('live_guest_changed')
     }
-    if (access !== null) {
+    if (access !== null && session.guestAccess !== access) {
       session.guestAccess = access
+      for (const listener of this.accessListeners) {
+        listener()
+      }
     }
     session.guestRequest = null
     this.changed()

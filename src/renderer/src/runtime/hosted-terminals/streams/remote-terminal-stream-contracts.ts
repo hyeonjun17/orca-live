@@ -44,6 +44,7 @@ export type RemoteRuntimeMultiplexedTerminalCallbacks = {
   onError?: (message: string) => void
   onFitOverrideChanged?: (event: {
     mode: 'mobile-fit' | 'remote-desktop-fit' | 'desktop-fit'
+    canClaimLiveViewport?: boolean
     cols: number
     rows: number
   }) => void

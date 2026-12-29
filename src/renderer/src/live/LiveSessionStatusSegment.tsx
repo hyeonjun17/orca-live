@@ -2,6 +2,7 @@ import React from 'react'
 import { Users } from 'lucide-react'
 import { lazyWithPreload } from '@/app-shell/startup/lazy-with-retry'
 import { STATUS_BAR_CONTEXT_MENU_EXEMPT_PROPS } from '@/components/status-bar/composition/status-bar-context-menu-policy'
+import { isXtermHelperTextarea } from '@/components/terminal-pane/input/focus/regular-terminal-focus-ownership'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
@@ -71,6 +72,12 @@ export function LiveSessionStatusSegment(): React.JSX.Element {
         side="top"
         align="end"
         sideOffset={8}
+        onCloseAutoFocus={(event) => {
+          // A delayed focus return to the Live button can interrupt typing after Escape.
+          if (isXtermHelperTextarea(document.activeElement)) {
+            event.preventDefault()
+          }
+        }}
         {...STATUS_BAR_CONTEXT_MENU_EXEMPT_PROPS}
         tone="panel"
         wheelScroll

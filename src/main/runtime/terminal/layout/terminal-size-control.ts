@@ -41,7 +41,7 @@ export class TerminalSizeControl {
     this.phoneFits = new PhoneFitMemory(host, records, phones)
     const phoneFits = this.phoneFits
     this.layouts = new TerminalLayouts(host, { ...floors, records, phones, phoneFits, events })
-    const parts = { ...floors, records, phones, phoneFits, layouts: this.layouts }
+    const parts = { ...floors, records, phones, phoneFits, events, layouts: this.layouts }
     this.desktopPanes = new DesktopPaneSizes(host, parts)
     this.desktopTakeBack = new DesktopTakeBack(parts)
     this.phoneFit = new PhoneTerminalFit(host, parts)

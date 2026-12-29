@@ -1,8 +1,9 @@
+import { mayDriveTerminal } from '../../../live/live-guest-scope'
 import { createTerminalOutputBatcher } from './terminal-output-batcher'
 import type { TerminalOutputBatcher } from './terminal-output-batcher'
 import { isTerminalReadPayloadIncomplete } from './terminal-stream-replay'
 import { serializeBudgetedMobileSnapshot } from './terminal-snapshot-publication'
-import { updateViewportForClient } from './terminal-viewport-update'
+import { subscribeDesktopFit, updateViewportForClient } from './terminal-viewport-update'
 import type { TerminalSubscriptionArgs } from './terminal-subscribe-types'
 import { allocateTerminalSubscriptionStreamId } from './terminal-subscription-stream-id'
 
@@ -48,7 +49,12 @@ export async function runTerminalJsonSubscription(args: TerminalSubscriptionArgs
     }
     resolveStream()
   })
-  if (clientId && params.client && params.viewport) {
+  if (
+    clientId &&
+    params.client &&
+    params.viewport &&
+    mayDriveTerminal(runtime, args.callerScope, params.terminal)
+  ) {
     registeredRemoteDesktopDriver = true
     await updateViewportForClient(
       runtime,
@@ -103,19 +109,15 @@ export async function runTerminalJsonSubscription(args: TerminalSubscriptionArgs
     releaseViewSubscriber()
     unsubscribeStreamData()
   }
-  unsubscribeFit = runtime.parts.views.subscribeToFitOverrideChanges(ptyId, (event) => {
-    outputBatcher?.flush()
-    const mode =
-      event.mode === 'mobile-fit'
-        ? event.mode
-        : (runtime.parts.views.getRemoteDesktopFitHold(ptyId, remoteDesktopSubscriptionKey).mode ??
-          'desktop-fit')
-    emit({
-      type: 'fit-override-changed',
-      mode,
-      cols: event.cols,
-      rows: event.rows
-    })
-  })
+  unsubscribeFit = subscribeDesktopFit(
+    args,
+    ptyId,
+    remoteDesktopSubscriptionKey,
+    params.terminal,
+    (fit) => {
+      outputBatcher?.flush()
+      emit({ type: 'fit-override-changed', ...fit })
+    }
+  )
   await streamClosed
 }

@@ -8,9 +8,11 @@ export function getCoordsRelativeToElement(window: Pick<Window, 'getComputedStyl
   const elementStyle = window.getComputedStyle(element);
   const leftPadding = parseInt(elementStyle.getPropertyValue('padding-left'), 10);
   const topPadding = parseInt(elementStyle.getPropertyValue('padding-top'), 10);
+  // Orca: a shared screen can be scaled down without changing its PTY cell coordinates.
+  const scale = parseFloat(elementStyle.getPropertyValue('scale')) || 1;
   return [
-    event.clientX - rect.left - leftPadding,
-    event.clientY - rect.top - topPadding
+    (event.clientX - rect.left) / scale - leftPadding,
+    (event.clientY - rect.top) / scale - topPadding
   ];
 }
 

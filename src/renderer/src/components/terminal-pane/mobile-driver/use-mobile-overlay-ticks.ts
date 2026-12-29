@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { onDriverChange } from '@/lib/pane-manager/mobile-driver-state'
 import {
   getFitOverrideForPty,
-  usesIndependentDesktopFit,
+  isLiveTerminal,
   onOverrideChange
 } from '@/lib/pane-manager/terminal-fit/mobile-fit-overrides'
 import type { ManagedPane } from '@/lib/pane-manager/pane-manager-types'
@@ -81,12 +81,12 @@ export function useMobileOverlayTicks({ managerRef, paneTransportsRef }: MobileO
       for (const pane of getAffectedPanes()) {
         latestOverrideByTerminal.set(pane.terminal, restoreVersion)
       }
-      if (event.mode === 'remote-desktop-fit' && usesIndependentDesktopFit(event.ptyId)) {
-        scheduleFitFrame(() => {
-          for (const pane of getAffectedPanes()) {
-            safeFit(pane)
-          }
-        })
+      if (event.mode === 'remote-desktop-fit' && isLiveTerminal(event.ptyId)) {
+        // SIGWINCH output may arrive in the same frame. Parsing it at the previous
+        // width permanently scrambles incremental TUI updates, even after a refresh.
+        for (const pane of getAffectedPanes()) {
+          safeFit(pane)
+        }
         return
       }
       if (event.mode === 'mobile-fit' || event.mode === 'remote-desktop-fit') {
@@ -127,9 +127,6 @@ export function useMobileOverlayTicks({ managerRef, paneTransportsRef }: MobileO
           }
         }
         scheduleFitFrame(fitAffectedPanes)
-        if (usesIndependentDesktopFit(event.ptyId)) {
-          return
-        }
         // Why: direct-resize fallback if safeFit no-op'd, only while xterm is still at the prior mobile-fit dims; else event.cols/rows is a stale baseline that clobbers the fit.
         scheduleFallbackTimer(() => {
           for (const pane of getAffectedPanes()) {

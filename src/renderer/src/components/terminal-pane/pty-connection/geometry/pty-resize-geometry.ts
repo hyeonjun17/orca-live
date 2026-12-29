@@ -4,7 +4,7 @@ import { safeFit } from '@/lib/pane-manager/terminal-fit/pane-fit'
 import { requestStablePaneFit } from '@/lib/pane-manager/terminal-fit/pane-fit-resize-observer'
 import {
   getFitOverrideForPty,
-  usesIndependentDesktopFit
+  isLiveTerminal
 } from '@/lib/pane-manager/terminal-fit/mobile-fit-overrides'
 import { isPtyLocked } from '@/lib/pane-manager/mobile-driver-state'
 import {
@@ -92,11 +92,15 @@ export function installPtyResizeGeometry(session: PtyResizeGeometrySession): voi
     const priorProposed = session.lastObservedDesktopGrid
     session.lastObservedDesktopGrid = proposed
     if (fitOverride.mode === 'remote-desktop-fit') {
-      if (usesIndependentDesktopFit(currentPtyId)) {
-        requestStablePaneFit(session.pane)
-        return
+      const live = isLiveTerminal(currentPtyId)
+      if (live) {
+        // While the claim is in flight only the visual scale changes. The PTY
+        // acknowledges the grid in output order, including on this desktop.
+        safeFit(session.pane)
       }
       if (
+        fitOverride.canClaimLiveViewport !== false &&
+        (!live || paneGeometryChanged) &&
         shouldClaimRemoteDesktopViewport({
           holdMode: fitOverride.mode,
           prior: priorProposed,
@@ -107,8 +111,9 @@ export function installPtyResizeGeometry(session: PtyResizeGeometrySession): voi
           documentFocused: document.hasFocus()
         })
       ) {
-        // A focused visible layout change releases parking; update xterm before claiming to avoid rendering the previous owner’s grid.
-        session.viewportClaim.resizeTerminal(proposed.cols, proposed.rows)
+        if (!live) {
+          session.viewportClaim.resizeTerminal(proposed.cols, proposed.rows)
+        }
         session.transport.resize(proposed.cols, proposed.rows, { claim: true })
       }
       return
@@ -125,7 +130,20 @@ export function installPtyResizeGeometry(session: PtyResizeGeometrySession): voi
       : new ResizeObserver(() => {
           session.gridDriftProbe.noteGeometryChange()
           const paneSize = session.readPaneSize()
+          const ptyId = session.transport.getPtyId()
           if (
+            ptyId &&
+            isLiveTerminal(ptyId) &&
+            (!paneSize ||
+              !session.lastObservedPaneSize ||
+              paneSize.width <= 0 ||
+              paneSize.height <= 0 ||
+              session.lastObservedPaneSize.width <= 0 ||
+              session.lastObservedPaneSize.height <= 0)
+          ) {
+            // An initial measurement or a tab returning from display:none is not a resize.
+            session.pendingPaneGeometryChanged = false
+          } else if (
             paneSize &&
             session.lastObservedPaneSize &&
             (paneSize.width !== session.lastObservedPaneSize.width ||

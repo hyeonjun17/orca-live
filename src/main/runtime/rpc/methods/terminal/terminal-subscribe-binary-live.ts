@@ -1,3 +1,4 @@
+import { mayDriveTerminal } from '../../../live/live-guest-scope'
 import {
   TerminalStreamOpcode,
   encodeTerminalStreamJson
@@ -8,7 +9,7 @@ import {
   sendSnapshotFrames,
   serializeStableMobileRendererSnapshot
 } from './terminal-snapshot-publication'
-import { updateViewportForClient } from './terminal-viewport-update'
+import { subscribeDesktopFit, updateViewportForClient } from './terminal-viewport-update'
 import type {
   TerminalSubscribeBinaryState,
   TerminalSubscriptionArgs
@@ -185,7 +186,8 @@ export function activateTerminalSubscribeBinaryLive(
     clientId &&
     params.client &&
     state.registeredRemoteDesktopDriver &&
-    state.pendingRemoteDesktopViewport
+    state.pendingRemoteDesktopViewport &&
+    mayDriveTerminal(runtime, args.callerScope, params.terminal)
   ) {
     const viewport = state.pendingRemoteDesktopViewport
     state.pendingRemoteDesktopViewport = null
@@ -202,20 +204,15 @@ export function activateTerminalSubscribeBinaryLive(
   }
 
   state.unsubscribeFit = !isMobile
-    ? runtime.parts.views.subscribeToFitOverrideChanges(ptyId, (event) => {
-        const mode =
-          event.mode === 'mobile-fit'
-            ? event.mode
-            : (runtime.parts.views.getRemoteDesktopFitHold(
-                ptyId,
-                state.remoteDesktopSubscriptionKey
-              ).mode ?? 'desktop-fit')
-        emit({
-          type: 'fit-override-changed',
-          mode,
-          cols: event.cols,
-          rows: event.rows
-        })
-      })
+    ? subscribeDesktopFit(
+        args,
+        ptyId,
+        state.remoteDesktopSubscriptionKey,
+        params.terminal,
+        (fit) => {
+          state.outputBatcher?.flush()
+          emit({ type: 'fit-override-changed', ...fit })
+        }
+      )
     : () => {}
 }

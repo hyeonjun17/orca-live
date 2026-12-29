@@ -6,7 +6,10 @@ import { RuntimeClient } from '../../../src/cli/runtime/client'
 import { resolveElectronExecutable } from './daemon-generation-runtime-fixture'
 import { getE2ECompletedOnboardingProfile } from '../../e2e/desktop/electron-fixtures/e2e-completed-onboarding-profile'
 import { createElectronHomeIsolation } from '../../e2e/desktop/electron-fixtures/electron-home-isolation'
-import { getOrcaElectronLaunchArgs } from '../../e2e/desktop/electron-fixtures/electron-launch-args'
+import {
+  getElectronIsolatedKeychainArgs,
+  getOrcaElectronLaunchArgs
+} from '../../e2e/desktop/electron-fixtures/electron-launch-args'
 import { cleanupE2EDaemons } from './electron-process-shutdown'
 import {
   isHeadlessPairedRuntimeServeReadyLine,
@@ -122,7 +125,7 @@ export async function launchPackagedServeHost(executablePath: string): Promise<P
           : process.platform === 'linux'
             ? // Raw spawn needs --no-sandbox because extracted Linux chrome-sandbox lacks root ownership.
               ['--no-sandbox']
-            : []),
+            : getElectronIsolatedKeychainArgs()),
         ...serveFlags
       ],
       env: useCurrentBuild ? currentBuildEnv : packagedEnv,

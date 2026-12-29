@@ -124,7 +124,7 @@ export function installMultiplexSlotFrames(state: TerminalMultiplexConnection): 
     if (
       (frame.opcode === TerminalStreamOpcode.Resize ||
         frame.opcode === TerminalStreamOpcode.ClaimViewport) &&
-      !mayDriveTerminal(runtime, state.callerScope, stream.terminal, 'viewport')
+      !mayDriveTerminal(runtime, state.callerScope, stream.terminal)
     ) {
       return
     }
@@ -145,7 +145,7 @@ export function installMultiplexSlotFrames(state: TerminalMultiplexConnection): 
         stream.desktopClaimTail,
         stream.supportsDesktopViewportClaims,
         () =>
-          isLive(stream)
+          isLive(stream) && mayDriveTerminal(runtime, state.callerScope, stream.terminal)
             ? applyStreamViewport(stream, stream.client!, viewport)
             : Promise.resolve({ applied: false })
       )
@@ -158,7 +158,7 @@ export function installMultiplexSlotFrames(state: TerminalMultiplexConnection): 
       }
       stream.registeredRemoteDesktopDriver = true
       const claim = () => {
-        if (!isLive(stream)) {
+        if (!isLive(stream) || !mayDriveTerminal(runtime, state.callerScope, stream.terminal)) {
           return false
         }
         return runtime.parts.views.updateRemoteDesktopViewer(
