@@ -1,3 +1,4 @@
+import { isRemoteDesktopPersonScope } from '../../callers/rpc-caller-scope'
 import type { RpcContext } from '../../core'
 import { isPersonCaller } from '../orchestration/access/worker-approval-access'
 
@@ -10,9 +11,7 @@ export function isConsentDesktop(context: RpcContext) {
     !isPersonCaller(context) ||
     !(
       (callerScope?.kind === 'owner' && caller?.kind === 'desktop') ||
-      (callerScope?.kind === 'runtime-paired' &&
-        !callerScope.browser &&
-        caller?.kind === 'paired-device')
+      (isRemoteDesktopPersonScope(callerScope) && caller?.kind === 'paired-device')
     )
   )
 }

@@ -19,7 +19,9 @@ export const LiveSetGuestAccess = lazyZodSchema(() =>
   z.object({
     // A decline clears the pending request without replaying the owner's last view of the grant.
     access: z.enum(['view', 'work', 'full']).nullable(),
-    guestId: z.string().min(1).optional()
+    guestId: z.string().min(1).optional(),
+    // Older desktops never informed the host about access to applications outside Orca.
+    includeDesktopControl: z.boolean().optional()
   })
 )
 

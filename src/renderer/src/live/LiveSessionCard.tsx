@@ -66,6 +66,13 @@ function PeerRow({ peer, me }: { peer: LivePeer; me: boolean }): React.JSX.Eleme
   )
 }
 
+function legacyFullNotice(t: Translate): string {
+  return t(
+    'live.guest.legacyFull',
+    'This Live server only adds access to host terminals. Update the server to use worktrees, browsers and other tools.'
+  )
+}
+
 function GuestAccess({ host, guest }: { host: LiveHost; guest: LivePeer }): React.JSX.Element {
   const t = useTranslate()
   const { busy, error, run } = useLiveAction()
@@ -124,12 +131,14 @@ function GuestAccess({ host, guest }: { host: LiveHost; guest: LivePeer }): Reac
           'live.guest.warning',
           'Work lets guests save files and run commands in their own terminals using your account.'
         )}{' '}
-        {host.session?.supportsFullAccess
+        {host.session?.supportsFullRuntimeAccess
           ? t(
               'live.guest.fullWarning',
-              'Full control also lets them type in and close your terminals.'
+              'Full control lets guests use this server as you do, including files outside projects, browsers, accounts and settings. If you have desktop control, guests can also control other apps.'
             )
-          : t('live.guest.upgrade', 'Update the Live server to enable full control.')}
+          : host.session?.supportsFullAccess
+            ? legacyFullNotice(t)
+            : t('live.guest.upgrade', 'Update the Live server to enable full control.')}
       </p>
       {error ? <p className="text-2xs text-destructive">{error}</p> : null}
     </div>
@@ -179,7 +188,12 @@ function GuestActions({ host, me }: { host: LiveHost; me: LivePeer }): React.JSX
     <>
       <p className="text-2xs text-muted-foreground">
         {me.access === 'full'
-          ? t('live.guest.hasFull', 'You can save files and type in or close any shared terminal.')
+          ? host.session?.supportsFullRuntimeAccess
+            ? t(
+                'live.guest.hasFull',
+                'You can use the remote workspace, including all terminals, worktrees, browsers, settings and files outside projects.'
+              )
+            : legacyFullNotice(t)
           : me.access === 'work'
             ? t('live.guest.hasWork', 'You can save files and control only the terminals you open.')
             : t('live.guest.hasView', 'You can view files and watch shared terminals.')}

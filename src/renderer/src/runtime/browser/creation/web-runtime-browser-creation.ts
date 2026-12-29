@@ -94,11 +94,21 @@ export async function createWebRuntimeSessionBrowserTabOnHost(
           '[web-runtime-session] failed to prepare client browser host:',
           browserCreateErrorForLog(args.failureLogMode, error)
         )
+        const live = useAppStore
+          .getState()
+          .runtimeEnvironments.some(
+            (row) => row.id === environmentId && row.source === 'live-session'
+          )
         throw new Error(
-          translate(
-            'browser.clientHosted.preparationFailed',
-            "Couldn't start the remote browser on this desktop. Check the paired connection and try again."
-          ),
+          live
+            ? translate(
+                'browser.clientHosted.livePreparationFailed',
+                'Could not start the Live browser. Check Full control, the Live server version and the connection.'
+              )
+            : translate(
+                'browser.clientHosted.preparationFailed',
+                "Couldn't start the remote browser on this desktop. Check the paired connection and try again."
+              ),
           { cause: error }
         )
       }

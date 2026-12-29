@@ -20,6 +20,17 @@ export type RpcMethodPermission =
   /** Changes only the caller's own paired-device credential (never another device's). */
   | 'device-self'
 
+// Remote UI needs settings/accounts/skills/SSH/updates; workspace already runs host-user commands (rpc-method-permission.ts).
+// Desktop control requires pairing-time grant; pairing admin is never granted.
+export const RUNTIME_PAIRED_STANDARD: ReadonlySet<RpcMethodPermission> = new Set([
+  'workspace',
+  'settings-write',
+  'accounts-admin',
+  'skills-admin',
+  'host-admin',
+  'device-self'
+])
+
 /** Administrative permissions a paired runtime client holds only when granted at pairing time. */
 export const RUNTIME_DEVICE_GRANTS = [
   'desktop-control'

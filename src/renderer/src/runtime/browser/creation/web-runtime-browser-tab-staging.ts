@@ -34,8 +34,8 @@ export function stageWebRuntimeBrowserTab(args: {
   activate: boolean
   focusAddressBar?: boolean
   clientHosted?: boolean
-  /** The server's frames draw this workspace (layout owner). */
-  frameDrawn?: boolean
+  /** The server can draw the pending tab by its client-supplied page id. */
+  holdForLayout?: boolean
 }): StagedWebRuntimeBrowserTab | null {
   const state = useAppStore.getState()
   try {
@@ -50,7 +50,7 @@ export function stageWebRuntimeBrowserTab(args: {
       ...(args.profileId !== undefined ? { sessionProfileId: args.profileId } : {}),
       ...(args.targetGroupId ? { targetGroupId: args.targetGroupId } : {}),
       ...(args.focusAddressBar !== undefined ? { focusAddressBar: args.focusAddressBar } : {}),
-      ...(args.frameDrawn ? { namedByPage: true as const } : {})
+      ...(args.holdForLayout ? { namedByPage: true as const } : {})
     })
     const pageId = useAppStore.getState().browserPagesByWorkspace[workspace.id]?.[0]?.id
     if (!pageId) {
@@ -75,7 +75,7 @@ export function stageWebRuntimeBrowserTab(args: {
       pageId,
       clientHosted: args.clientHosted === true,
       ...(tabId ? { tabId } : {}),
-      ...(args.frameDrawn
+      ...(args.holdForLayout
         ? {
             releaseDrawn: holdDrawnTabs([
               {

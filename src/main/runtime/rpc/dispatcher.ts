@@ -150,6 +150,7 @@ export class RpcDispatcher {
       if (featureWait) {
         await featureWait
       }
+      options?.beforeInvoke?.()
       if (!isStreamingMethod(method)) {
         const trace = { scope: 'remote-server', method: request.method, params, signals } as const
         const response = await traceTrackedRpcCall(trace, async () => {

@@ -35,12 +35,18 @@ type LiveSessionHost = {
   closeEndedSockets: () => void
 }
 
+export type LiveFullControl = {
+  readonly signal: AbortSignal
+  readonly desktopControl: boolean
+}
+
 type Session = {
   id: string
   endpoint: string
   owner: LiveCredential
   guest: LiveCredential
   guestAccess: LiveGuestAccess
+  fullControl?: { controller: AbortController; grant: LiveFullControl }
   guestRequest: LiveAccessRequest | null
 }
 
@@ -95,7 +101,9 @@ export class LiveSessionService {
         return
       }
       // Credentials end before the listener does, so nothing signs in while it closes.
+      const ended = this.session
       this.session = null
+      ended.fullControl?.controller.abort()
       this.seatNames.clear()
       this.host.closeEndedSockets()
       this.changed()
@@ -116,7 +124,7 @@ export class LiveSessionService {
     const session = this.required()
     this.seatNames.delete(session.guest.seatId)
     session.guest = mintLiveCredential('guest', session.id)
-    session.guestAccess = 'view'
+    this.changeAccess(session, 'view')
     session.guestRequest = null
     this.host.closeEndedSockets()
     this.changed()
@@ -128,21 +136,46 @@ export class LiveSessionService {
     return () => this.accessListeners.delete(listener)
   }
 
-  setGuestAccess(access: LiveGuestAccess | null, guestId?: string): LiveGuestAccess {
+  setGuestAccess(
+    access: LiveGuestAccess | null,
+    guestId?: string,
+    desktopControl = false
+  ): LiveGuestAccess {
     const session = this.required()
     // A delayed approval must not grant access to a replacement guest.
     if (guestId !== undefined && guestId !== session.guest.seatId) {
       throw new Error('live_guest_changed')
     }
-    if (access !== null && session.guestAccess !== access) {
-      session.guestAccess = access
-      for (const listener of this.accessListeners) {
-        listener()
-      }
+    if (
+      access !== null &&
+      (session.guestAccess !== access ||
+        (access === 'full' && session.fullControl?.grant.desktopControl !== desktopControl))
+    ) {
+      this.changeAccess(session, access, desktopControl)
     }
     session.guestRequest = null
     this.changed()
     return session.guestAccess
+  }
+
+  // Each approval has a distinct lifetime. Regranting Full never reactivates an old stream.
+  private changeAccess(session: Session, access: LiveGuestAccess, desktopControl = false): void {
+    const prior = session.fullControl
+    session.guestAccess = access
+    if (access === 'full') {
+      const controller = new AbortController()
+      session.fullControl = { controller, grant: { signal: controller.signal, desktopControl } }
+    } else {
+      session.fullControl = undefined
+    }
+    prior?.controller.abort()
+    for (const listener of this.accessListeners) {
+      listener()
+    }
+  }
+
+  fullControlFor(seatId: string): LiveFullControl | undefined {
+    return this.session?.guest.seatId === seatId ? this.session.fullControl?.grant : undefined
   }
 
   requestWork(seatId: string | undefined, access: LiveAccessRequest = 'work'): void {
@@ -317,6 +350,7 @@ export class LiveSessionService {
       sessionId: session.id,
       endpoint: session.endpoint,
       supportsFullAccess: true,
+      supportsFullRuntimeAccess: true,
       you: peerId,
       peers: [...owners.values(), ...(known ? [guest] : [])]
     }

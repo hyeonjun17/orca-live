@@ -1,10 +1,19 @@
-// What a guest can read of the workstation: the owner's projects, and nothing beside them.
+// What the same guest can read and change as the host grants and withdraws access.
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, it, vi } from 'vitest'
 import { installFakeAppEnvironment } from '../../../config/scripts/test-runtime/environment/vitest-host-ports-setup'
+import { ELECTRON_REMOTE_RUNTIME_CLIENT_CAPABILITIES } from '#shared/remote-runtime/protocol/electron-remote-runtime-client-capabilities'
 import { parseLiveInvite } from '#shared/remote-runtime/pairing/live-invite'
 import { getDiskBaselineSignature } from '#shared/file-write/disk-baseline-signature'
 import type { LiveInvites } from '#shared/live/live-session-contract'
@@ -17,21 +26,27 @@ import type { PairingOffer } from '#shared/remote-runtime/pairing/mobile-relay-p
 import { addLocalRepoFromPath } from '../ipc/repos/local-repo-registration'
 import { Store } from '../persistence/loading-store/store'
 import { closeTestStores, createSqliteTestStore } from '../persistence/persistence-test-harness'
+import { LocalPtyProvider } from '../providers/local-pty/local-pty-provider'
 import { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { OrcaRuntimeRpcServer } from '../runtime/rpc/server/runtime-rpc'
+import { loadWorktreeRemovalRecordsForStore } from '../workspaces/removal/worktree-removal-records-load'
+import { closeWorktreeRemovalRecords } from '../workspaces/removal/worktree-removal-table'
 import { invalidateAuthorizedRootsCache } from '../workspaces/authorized-roots/registered-worktree-roots-cache'
 
 const CALL_MS = 5000
 const SECRET = 'TOP-SECRET-CONTENT'
 
 let base: string
+let repo: string
 let worktree: string
 let server: OrcaRuntimeRpcServer
 let guest: RemoteRuntimeSharedControlConnection
 let owner: RemoteRuntimeSharedControlConnection
 
 const connect = (offer: PairingOffer): RemoteRuntimeSharedControlConnection =>
-  new RemoteRuntimeSharedControlConnection(pairedRuntimeConnectionFromOffer(offer))
+  new RemoteRuntimeSharedControlConnection(pairedRuntimeConnectionFromOffer(offer), {
+    clientCapabilities: ELECTRON_REMOTE_RUNTIME_CLIENT_CAPABILITIES
+  })
 
 async function serveProject(kind: 'folder' | 'git'): Promise<Store> {
   invalidateAuthorizedRootsCache()
@@ -67,8 +82,10 @@ async function serveProject(kind: 'folder' | 'git'): Promise<Store> {
   if ('error' in added) {
     throw new Error(added.error)
   }
+  await loadWorktreeRemovalRecordsForStore(store)
+  const provider = new LocalPtyProvider()
   server = new OrcaRuntimeRpcServer({
-    runtime: new OrcaRuntimeService(store),
+    runtime: new OrcaRuntimeService(store, undefined, { getLocalProvider: () => provider }),
     userDataPath: join(base, 'profile'),
     enableWebSocket: true,
     wsPort: 0
@@ -84,9 +101,10 @@ async function serveProject(kind: 'folder' | 'git'): Promise<Store> {
     throw new Error(started.error.message)
   }
   guest = connect(parseLiveInvite(started.result.guestInvite)!)
+  repo = `id:${added.repo.id}`
   const listed = await guest.request<{ worktrees: { id: string }[] }>(
     'worktree.list',
-    { repo: `id:${added.repo.id}` },
+    { repo },
     CALL_MS
   )
   if (!listed.ok) {
@@ -100,6 +118,7 @@ afterEach(async () => {
   guest.close()
   owner.close()
   await server.stop()
+  await closeWorktreeRemovalRecords()
   await closeTestStores()
   vi.unstubAllEnvs()
   rmSync(base, { recursive: true, force: true })
@@ -145,6 +164,109 @@ it('opens a path in its own shared project even when the current project has the
     ok: true,
     result: { exists: false, openTarget: { kind: 'unsupported' } }
   })
+})
+
+it('permits Git and worktree changes only during Full control on the same connection', async () => {
+  await serveProject('git')
+  const create = (name: string) =>
+    guest.request<{ worktree: { id: string; path: string } }>(
+      'worktree.create',
+      { repo, name, baseBranch: 'HEAD', navigation: 'caller' },
+      CALL_MS
+    )
+  const forbidden = { ok: false, error: { code: 'forbidden' } }
+  expect(await create('before-grant')).toMatchObject(forbidden)
+  await owner.request('live.setGuestAccess', { access: 'work' }, CALL_MS)
+  expect(await create('own-terminals')).toMatchObject(forbidden)
+  await owner.request('live.setGuestAccess', { access: 'full' }, CALL_MS)
+  const created = await create('shared-work')
+  if (!created.ok) {
+    throw new Error(created.error.message)
+  }
+  const target = `id:${created.result.worktree.id}`
+  expect(await call('files.read', { worktree: target, relativePath: 'docs/readme.md' })).toContain(
+    'inside the project'
+  )
+  expect(await owner.request('worktree.show', { worktree: target }, CALL_MS)).toMatchObject({
+    ok: true
+  })
+  const remove = () =>
+    guest.request(
+      'worktree.rm',
+      {
+        worktree: target,
+        runHooks: false,
+        deleteBranch: false,
+        waitForBackgroundRemoval: true
+      },
+      CALL_MS
+    )
+  const stage = () => guest.request('git.stage', { worktree, filePath: 'docs/readme.md' }, CALL_MS)
+  const project = join(base, 'project')
+  writeFileSync(join(project, 'docs', 'readme.md'), 'changed')
+  expect(await stage()).toMatchObject({ ok: true })
+  expect(
+    execFileSync('git', ['diff', '--cached', '--name-only'], {
+      cwd: project,
+      encoding: 'utf8'
+    }).trim()
+  ).toBe('docs/readme.md')
+  await owner.request('live.setGuestAccess', { access: 'work' }, CALL_MS)
+  expect(await create('after-downgrade')).toMatchObject(forbidden)
+  expect(await stage()).toMatchObject(forbidden)
+  expect(await remove()).toMatchObject(forbidden)
+  await owner.request('live.setGuestAccess', { access: 'full' }, CALL_MS)
+  const removed = await remove()
+  if (!removed.ok) {
+    throw new Error(removed.error.message)
+  }
+  expect(() => realpathSync(created.result.worktree.path)).toThrow()
+})
+
+it('lets a Full guest change a desktop-only host setting until the host revokes access', async () => {
+  await serveProject('folder')
+  const change = (enabled: boolean) =>
+    guest.request('settings.update', { terminalScopeHistoryByWorktree: enabled }, CALL_MS)
+  await owner.request('live.setGuestAccess', { access: 'full' }, CALL_MS)
+  const changed = await change(true)
+  if (!changed.ok) {
+    throw new Error(changed.error.message)
+  }
+  expect(changed.result).toMatchObject({ settings: { terminalScopeHistoryByWorktree: true } })
+  await owner.request('live.setGuestAccess', { access: 'view' }, CALL_MS)
+  expect(await change(false)).toMatchObject({ ok: false, error: { code: 'forbidden' } })
+  expect(await owner.request('settings.get', null, CALL_MS)).toMatchObject({
+    ok: true,
+    result: { settings: { terminalScopeHistoryByWorktree: true } }
+  })
+})
+
+it('opens and saves a host Markdown file outside the project only while Full is active', async () => {
+  await serveProject('folder')
+  const path = join(base, 'outside', 'notes.md')
+  writeFileSync(path, 'original')
+  const resolve = () => resolvePath(path, { crossWorkspace: true, forSave: false })
+  const outside = { result: { exists: false, openTarget: { kind: 'unsupported' } } }
+  expect(await resolve()).toMatchObject(outside)
+  await owner.request('live.setGuestAccess', { access: 'work' }, CALL_MS)
+  expect(await resolve()).toMatchObject(outside)
+  await owner.request('live.setGuestAccess', { access: 'full' }, CALL_MS)
+  const resolved = await resolve()
+  if (!resolved.ok || resolved.result.openTarget?.kind !== 'absolute-file') {
+    throw new Error(resolved.ok ? 'Expected a host file grant' : resolved.error.message)
+  }
+  const { grantId, absolutePath } = resolved.result.openTarget
+  const file = { worktree, grantId, absolutePath }
+  const read = () => guest.request('files.readTerminalArtifact', file, CALL_MS)
+  const save = (content: string) =>
+    guest.request('files.writeTerminalArtifact', { ...file, content }, CALL_MS)
+  expect(await read()).toMatchObject({ ok: true, result: { content: 'original' } })
+  expect(await save('edited')).toMatchObject({ ok: true, result: { ok: true } })
+  await owner.request('live.setGuestAccess', { access: 'work' }, CALL_MS)
+  expect(await resolve()).toMatchObject(outside)
+  expect(await read()).toMatchObject({ ok: false, error: { code: 'forbidden' } })
+  expect(await save('late')).toMatchObject({ ok: false, error: { code: 'forbidden' } })
+  expect(readFileSync(path, 'utf8')).toBe('edited')
 })
 
 it('allows a guest to save an existing project file only while approved and still current', async () => {

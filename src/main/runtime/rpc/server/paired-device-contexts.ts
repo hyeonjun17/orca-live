@@ -107,22 +107,9 @@ export class PairedDeviceContexts {
           ? this.readPairingDirectEndpoints
           : undefined,
       mobileRelayHosts: this.host.serverRelay.hostCatalog ?? undefined,
-      // Only an authenticated desktop socket can say which installation it is.
       peerDesktops:
         device.scope === 'runtime' && authenticatedSocket
-          ? {
-              list: (clientInstanceId) =>
-                this.host.desktopClients.peers(
-                  { connectionId: authenticatedSocket.connectionId, clientInstanceId },
-                  (deviceId) => this.host.identity.deviceRegistry?.getDevice(deviceId) ?? null
-                ),
-              declare: (clientInstanceId) =>
-                this.host.desktopClients.declare(
-                  authenticatedSocket.connectionId,
-                  device.deviceId,
-                  clientInstanceId
-                )
-            }
+          ? this.peerDesktops(device.deviceId, authenticatedSocket.connectionId)
           : undefined,
       delegatedMobileDevices: delegatedDevicesContext(device, authenticatedSocket, (phones, id) =>
         this.host.delegatedPhones.sync(device.deviceId, phones, {
@@ -135,14 +122,40 @@ export class PairedDeviceContexts {
     }
   }
 
+  /** A Live desktop's identity lasts for its connection and has no saved device or credentials. */
+  liveDesktop(
+    deviceId: string,
+    connectionId: string
+  ): Pick<PairedDeviceContext, 'peerDesktops' | 'deviceSelf'> {
+    return {
+      peerDesktops: this.peerDesktops(deviceId, connectionId),
+      deviceSelf: this.desktopAccountSelf({ deviceId, scope: 'runtime' }, connectionId, false)
+    }
+  }
+
+  private peerDesktops(deviceId: string, connectionId: string): RpcContext['peerDesktops'] {
+    return {
+      list: (clientInstanceId) =>
+        this.host.desktopClients.peers(
+          { connectionId, clientInstanceId },
+          (id) => this.host.identity.deviceRegistry?.getDevice(id) ?? null
+        ),
+      declare: (clientInstanceId) =>
+        this.host.desktopClients.declare(connectionId, deviceId, clientInstanceId)
+    }
+  }
+
   /** A desktop socket's account claim: on its row (Slack naming) and the socket (who typed what). */
   private desktopAccountSelf(
     device: Pick<DeviceEntry, 'deviceId' | 'scope'>,
-    connectionId: string
+    connectionId: string,
+    persist = true
   ): Pick<DeviceSelfRpcContext, 'declareOrcaAccount' | 'orcaAccount' | 'clientInstanceId'> {
     return {
       declareOrcaAccount: (account, clientInstanceId) => {
-        this.host.identity.deviceRegistry?.setOrcaAccount(device.deviceId, account)
+        if (persist) {
+          this.host.identity.deviceRegistry?.setOrcaAccount(device.deviceId, account)
+        }
         if (device.scope === 'runtime') {
           this.host.desktopClients.declareAccount(connectionId, {
             deviceId: device.deviceId,

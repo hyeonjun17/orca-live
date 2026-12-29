@@ -117,7 +117,13 @@ export function admitRpcRequest<M extends RpcMethod | RpcStreamingMethod>(
     }
     const admitted = { method, request, caller, params: parsedParams.value }
     if (callerScope.kind === 'live-guest') {
-      const refusal = refuseLiveGuestCall(runtime, callerScope, method.name, admitted.params)
+      const refusal = refuseLiveGuestCall(
+        runtime,
+        callerScope,
+        method.name,
+        admitted.params,
+        method.permission
+      )
       return refusal ? reject(errorResponse(request.id, meta, 'forbidden', refusal)) : admitted
     }
     if (callerScope.kind !== 'bot-share') {

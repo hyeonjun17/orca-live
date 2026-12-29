@@ -67,6 +67,8 @@ export class DeviceRequests {
       scope: DeviceScope
       principal: DevicePrincipal
       callerScope: RpcCallerScope
+      /** Ends a previously granted operation without disconnecting the whole device. */
+      authority?: AbortSignal
       /** A teammate's view of another's workspace: its answers name the view where the Home is. */
       view?: PersonWorkspaceKey
       /** Caller-read stager when admitted via `stagedReplies.admit(...)`. */
@@ -76,7 +78,7 @@ export class DeviceRequests {
     },
     paired: Partial<PairedDeviceContext> = {}
   ): Promise<void> {
-    const { principal, callerScope } = device
+    const { principal, callerScope, authority } = device
 
     const longPoll = classifyRuntimeLongPoll(request)
     const rejection = this.host.longPolls.admit(longPoll, ws)
@@ -86,6 +88,10 @@ export class DeviceRequests {
     }
 
     const abortRegistration = ws ? this.host.dispatchAborts.register(ws) : null
+    const connectionSignal =
+      authority && abortRegistration
+        ? AbortSignal.any([authority, abortRegistration.signal])
+        : (authority ?? abortRegistration?.signal)
 
     const relayed = device.scope === 'mobile' && device.parentDeviceId !== undefined
     const caps = effectiveStagedReplyCapabilities(authenticatedSocket?.clientCapabilities, relayed)
@@ -96,13 +102,8 @@ export class DeviceRequests {
       reply,
       this.host.buildError,
       device.stager
-        ? device.stager(caps, relayed, abortRegistration?.signal, ws)
-        : this.host.stagedReplies.stagerFor(
-            caps,
-            request.id,
-            device.deviceId,
-            abortRegistration?.signal
-          )
+        ? device.stager(caps, relayed, connectionSignal, ws)
+        : this.host.stagedReplies.stagerFor(caps, request.id, device.deviceId, connectionSignal)
     )
     const replyForRequest =
       request.method === 'status.get'
@@ -126,7 +127,29 @@ export class DeviceRequests {
     // A stream on a channel lives until a reply ends it (an answer, an error or `end`; the client
     // ends it there too), the client closes the channel, or the socket closes. A subscribe handler
     // returns once it registers, so its return is not the stream's end.
+    const signal =
+      channel && connectionSignal
+        ? AbortSignal.any([connectionSignal, channel.signal])
+        : (channel?.signal ?? connectionSignal)
+    // Some subscriptions (including a browser host) finish silently when cancelled.
+    // End the client's subscription too, without closing unrelated Live streams.
+    let revoked = false
+    const onRevoke = (): void => {
+      if (!authority?.aborted || revoked) {
+        return
+      }
+      revoked = true
+      channel?.release()
+      reply(JSON.stringify(this.host.buildError(request.id, 'forbidden', 'Access was withdrawn')))
+    }
+    if (authority) {
+      signal?.addEventListener('abort', onRevoke, { once: true })
+    }
     const sendReply = (answer: RpcResponse): void => {
+      if (authority?.aborted) {
+        onRevoke()
+        return
+      }
       const viewed =
         device.view && answer.ok
           ? { ...answer, result: homeAnswerToView(answer.result, device.view) }
@@ -137,6 +160,9 @@ export class DeviceRequests {
         ended && viewed.ok ? { ...viewed, result: channelTerminalStreamEnd(ended) } : viewed
       const whole = replyForRequest(JSON.stringify(response))
       if (!whole || !response.ok || !response.streaming || isEndResult(response.result)) {
+        if (authority) {
+          signal?.removeEventListener('abort', onRevoke)
+        }
         channel?.release()
       } else if (ended) {
         channel?.sendBinary(olderWindowTerminalStreamEnd(ended))
@@ -144,10 +170,7 @@ export class DeviceRequests {
     }
     // A stream on a binary channel is its own connection, as if it had a socket of its own.
     const connectionId = channel?.connectionId ?? socketConnectionId
-    const signal =
-      channel && abortRegistration
-        ? AbortSignal.any([abortRegistration.signal, channel.signal])
-        : (channel?.signal ?? abortRegistration?.signal)
+    const binary = channel?.sendBinary ?? sendBinary
     try {
       await this.host.dispatcher.dispatchStreamingObjects(request, sendReply, {
         // Validated credentials preserve federation ownership without trusting request fields.
@@ -165,11 +188,23 @@ export class DeviceRequests {
         pairing: socketPairingRpcContext(this.host.relayPairing.provider, authenticatedSocket),
         ...paired,
         signal,
-        sendBinary: channel?.sendBinary ?? sendBinary,
+        beforeInvoke: authority ? () => authority.throwIfAborted() : undefined,
+        sendBinary: authority
+          ? (data, options) => !authority.aborted && binary(data, options)
+          : binary,
         registerBinaryStreamHandler: (streamId, handler) =>
           this.host.binaryStreams.onTerminalFrame(connectionId, streamId, handler),
         registerBinaryMessageHandler: (handler) =>
-          this.host.binaryStreams.onRawMessage(connectionId, handler)
+          this.host.binaryStreams.onRawMessage(
+            connectionId,
+            authority
+              ? (bytes) => {
+                  if (!authority.aborted) {
+                    handler(bytes)
+                  }
+                }
+              : handler
+          )
       })
     } finally {
       abortRegistration?.dispose()

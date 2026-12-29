@@ -73,9 +73,20 @@ export const LIVE_SESSION_METHODS = [
     name: 'live.setGuestAccess',
     ...OWNER_ONLY,
     params: LiveSetGuestAccess,
-    handler: async ({ access, guestId }, context) => ({
-      access: live(context).setGuestAccess(access, guestId)
-    })
+    handler: async ({ access, guestId, includeDesktopControl }, context) => {
+      const caller = context.callerScope
+      const canControlDesktop =
+        !caller ||
+        caller.kind === 'owner' ||
+        (caller.kind === 'runtime-paired' && caller.grants.includes('desktop-control'))
+      return {
+        access: live(context).setGuestAccess(
+          access,
+          guestId,
+          includeDesktopControl === true && canControlDesktop
+        )
+      }
+    }
   }),
   defineMethod({
     name: 'live.requestWork',

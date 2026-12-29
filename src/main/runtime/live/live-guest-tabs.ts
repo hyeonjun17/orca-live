@@ -1,19 +1,19 @@
-// A guest can view any tab. Closing a terminal tab requires control over all of its panes.
+// Work grants control of a terminal tab only when every pane belongs to the guest.
 import type {
   RuntimeMobileSessionTabsResult,
   RuntimeStatus
 } from '#shared/remote-runtime/session-graph/runtime-session-contracts'
 import type { RpcCallerScope } from '../rpc/callers/rpc-caller-scope'
-import { mayDriveTerminal } from './live-guest-scope'
+import { isLimitedLiveGuest, mayDriveTerminal } from './live-guest-scope'
 
 type Caller = { runtime: object; callerScope?: RpcCallerScope }
 
-/** Without the layout capabilities a client keeps its own file tabs, so what a guest opens never lands in the owner's tab bar. */
+/** View and Work keep their own file tabs without starting a shared layout subscription. */
 export function statusForCaller<T extends Pick<RuntimeStatus, 'capabilities'>>(
   status: T,
   callerScope: RpcCallerScope | undefined
 ): T {
-  return callerScope?.kind === 'live-guest'
+  return isLimitedLiveGuest(callerScope)
     ? {
         ...status,
         capabilities: status.capabilities?.filter((name) => !name.startsWith('layout.'))
@@ -21,11 +21,11 @@ export function statusForCaller<T extends Pick<RuntimeStatus, 'capabilities'>>(
     : status
 }
 
-/** Opening a tab starts its stopped terminal or agent; a guest only gets to see what already runs. */
+/** Opening a tab starts its stopped terminal or agent; View and Work can only watch an existing one. */
 export function guestActivation(
   callerScope: RpcCallerScope | undefined
 ): { viewOnly: true; intent: 'automatic' } | Record<string, never> {
-  return callerScope?.kind === 'live-guest' ? { viewOnly: true, intent: 'automatic' } : {}
+  return isLimitedLiveGuest(callerScope) ? { viewOnly: true, intent: 'automatic' } : {}
 }
 
 /** A single split can contain terminals with different creators. */
@@ -34,7 +34,7 @@ export async function assertMayCloseTab(
   params: { tabId: string; retiredChatSessionId?: string },
   list: () => Promise<Pick<RuntimeMobileSessionTabsResult, 'tabs'>>
 ): Promise<void> {
-  if (callerScope?.kind !== 'live-guest') {
+  if (!isLimitedLiveGuest(callerScope)) {
     return
   }
   const { tabs } = await list()

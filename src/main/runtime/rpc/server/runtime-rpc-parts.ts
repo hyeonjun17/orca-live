@@ -181,7 +181,6 @@ export function createRuntimeRpcParts({
     runtime,
     buildError
   })
-  const liveRequests = new LiveDeviceRequests({ live, stagedReplies, deviceRequests, buildError })
   const pairedDeviceContexts = new PairedDeviceContexts({
     identity,
     desktopClients,
@@ -194,6 +193,13 @@ export function createRuntimeRpcParts({
     pairedDevices,
     removeDevices: pairing.removeDevices,
     offers: { ...offers, pairingAddress: serveNetworkSources?.pairingAddress ?? null }
+  })
+  const liveRequests = new LiveDeviceRequests({
+    live,
+    stagedReplies,
+    deviceRequests,
+    pairedDeviceContexts,
+    buildError
   })
   const webSocketRequests = new WebSocketRequests({
     identity,

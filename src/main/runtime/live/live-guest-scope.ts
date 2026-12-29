@@ -1,17 +1,54 @@
 // The guest's caller scope and every decision read from it. Handlers ask here, never re-check a role.
+import type { LiveFullControl } from '../../live/live-session-service'
 import type { RpcCallerScope } from '../rpc/callers/rpc-caller-scope'
+import {
+  RUNTIME_PAIRED_STANDARD,
+  type RpcMethodPermission
+} from '../rpc/callers/rpc-method-permission'
 import { pairedCreatorOfTerminal } from '../rpc/server/pairing/paired-terminal-creators'
 import { liveGuestMethodClass } from './live-guest-methods'
 import { liveSessionServiceOf } from '../../live/live-service-registry'
 
-export type LiveGuestCallerScope = { kind: 'live-guest'; seatId: string }
+export type LiveGuestCallerScope = {
+  kind: 'live-guest'
+  seatId: string
+  /** Supplied only by the server for the lifetime of the host's approval. */
+  fullControl?: LiveFullControl
+}
 
 const VIEW_ONLY = 'The session owner has not let you work here yet.'
 const NOT_YOURS = 'You can only type in terminals you opened.'
 
-export function denyLiveGuestMethod(methodName: string): string | null {
-  return liveGuestMethodClass(methodName) === 'refused'
-    ? `Method '${methodName}' is not available to a live session guest`
+/** Short calls use the grant attached at admission. A later approval cannot revive it. */
+export function hasFullLiveControl(scope: RpcCallerScope | undefined): boolean {
+  return scope?.kind === 'live-guest' && scope.fullControl?.signal.aborted === false
+}
+
+export function isLimitedLiveGuest(scope: RpcCallerScope | undefined): boolean {
+  return scope?.kind === 'live-guest' && !hasFullLiveControl(scope)
+}
+
+export function denyLiveGuestMethod(
+  scope: LiveGuestCallerScope,
+  methodName: string,
+  permission: RpcMethodPermission | undefined
+): string | null {
+  if (liveGuestMethodClass(methodName) !== 'full') {
+    return null
+  }
+  // The approving desktop can delegate only capabilities it actually holds.
+  const delegated = permission === 'desktop-control' && scope.fullControl?.desktopControl
+  // A Live seat cannot issue owner invites, manage its grant or become a persistent pairing.
+  if (
+    !permission ||
+    (!RUNTIME_PAIRED_STANDARD.has(permission) && !delegated) ||
+    methodName.startsWith('live.') ||
+    methodName.startsWith('pairing.')
+  ) {
+    return `Method '${methodName}' is not available to a live session guest`
+  }
+  return !hasFullLiveControl(scope)
+    ? `Method '${methodName}' requires Full control from the session host.`
     : null
 }
 
@@ -46,18 +83,22 @@ export function refuseLiveGuestCall(
   runtime: object,
   scope: LiveGuestCallerScope,
   methodName: string,
-  params: unknown
+  params: unknown,
+  permission?: RpcMethodPermission
 ): string | null {
-  // Any navigation but the caller's own moves other people's screens.
+  const methodClass = liveGuestMethodClass(methodName)
+  if (methodClass === 'full') {
+    return denyLiveGuestMethod(scope, methodName, permission)
+  }
+  if (hasFullLiveControl(scope)) {
+    return null
+  }
+  // View and Work can only navigate the caller's own screen.
   const navigation = field(params, 'navigation')
   if (navigation !== undefined && navigation !== 'caller') {
     return 'A guest cannot move another person’s screen.'
   }
-  const methodClass = liveGuestMethodClass(methodName)
-  if (methodClass === 'refused') {
-    return denyLiveGuestMethod(methodName)
-  }
-  if (methodClass === 'view') {
+  if (methodClass === 'view' || methodClass === 'path') {
     return null
   }
   if (!liveSessionServiceOf(runtime)?.guestMayWork(scope.seatId)) {

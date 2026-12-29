@@ -21,7 +21,11 @@ export const setLiveGuestAccess = (
   guestId: string,
   access: LiveGuestAccess | null
 ): Promise<unknown> =>
-  callRuntimeRpc(liveTargetOf(host), 'live.setGuestAccess', { guestId, access })
+  callRuntimeRpc(liveTargetOf(host), 'live.setGuestAccess', {
+    guestId,
+    access,
+    includeDesktopControl: access === 'full'
+  })
 
 export const removeLiveGuest = (host: LiveHostKey): Promise<unknown> =>
   callRuntimeRpc(liveTargetOf(host), 'live.removeGuest', null)

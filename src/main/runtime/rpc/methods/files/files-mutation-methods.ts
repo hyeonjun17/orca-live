@@ -1,3 +1,4 @@
+import { isLimitedLiveGuest } from '../../../live/live-guest-scope'
 import { assertGuestSaveInside } from '../../../live/live-guest-paths'
 import { defineMethod } from '../../core'
 import { FILE_REPLACE_WITH_UPLOAD_METHOD } from '../../../../../shared/file-write/file-bytes-write'
@@ -85,7 +86,8 @@ export const FILE_MUTATION_METHODS = [
     },
     params: FileWriteIfUnchanged,
     handler: async (params, { runtime, callerScope }) => {
-      if (callerScope?.kind === 'live-guest') {
+      const limited = isLimitedLiveGuest(callerScope)
+      if (limited && callerScope?.kind === 'live-guest') {
         await assertGuestSaveInside(runtime, callerScope.seatId, params)
       }
       return runtime.writeFileExplorerFile(
@@ -95,10 +97,8 @@ export const FILE_MUTATION_METHODS = [
         params.expectedSshConnectionGeneration,
         params.expectedSshTargetId,
         params.expectedExecutionHostId,
-        callerScope?.kind === 'live-guest'
-          ? { ...params.diskPrecondition, allowMissing: false }
-          : params.diskPrecondition,
-        callerScope?.kind === 'bot-share' || callerScope?.kind === 'live-guest'
+        limited ? { ...params.diskPrecondition, allowMissing: false } : params.diskPrecondition,
+        callerScope?.kind === 'bot-share' || limited
       )
     }
   }),

@@ -128,7 +128,10 @@ export function createWebRuntimeBrowserCreationContext(
     provisionalPageId,
     hostSupportsKnownPageId,
     expectsClientHosting,
-    frameDrawn: isFrameDrawnServerWorkspace(environmentId, args.worktreeId),
+    get frameDrawn() {
+      // Host preparation can start or stop layout frames while the create is in flight.
+      return isFrameDrawnServerWorkspace(environmentId, args.worktreeId)
+    },
     unsubscribeFocusGuard: (): void => {},
     guardedPageId: provisionalPageId,
     createdPageId: null,
@@ -177,7 +180,9 @@ export function stageWebRuntimeBrowserCreation(context: WebRuntimeBrowserCreatio
       ? { focusAddressBar: args.stagedFocusAddressBar }
       : {}),
     clientHosted: context.expectsClientHosting,
-    frameDrawn: context.frameDrawn
+    // The first frame can arrive during placement. Give it the page id it will use and
+    // keep the pending tab through earlier frames which don't contain the page yet.
+    holdForLayout: context.hostSupportsKnownPageId
   })
   context.releaseDrawn = context.staged?.releaseDrawn
   // Arm focus guard against staged state before awaiting; sampling later mistakes intervening navigation for the baseline and steals focus.

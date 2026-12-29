@@ -229,7 +229,7 @@ export class RuntimeTerminalPathResolver {
         }
       }
 
-      // A guest may resolve another shared project, but never probe or grant arbitrary host paths.
+      // View and Work can resolve sibling projects but cannot get host file grants.
       if (workspaceOnly) {
         return {
           ...empty,

@@ -39,8 +39,7 @@ export type RpcDispatchStreamingOptions = Pick<
   callerScope?: RpcCallerScope
   /** Aborts when the caller's connection closes; only for the dispatcher's own waits, never handlers. */
   connectionSignal?: AbortSignal
-  /** In-process callers: runs after admission and feature waits, just before the handler; a throw
-   *  refuses the call (a plugin revoked while its call waited). */
+  /** Recheck revocable grants after admission and feature waits, just before the handler. */
   beforeInvoke?: () => void
   /** In-process callers: sees a unary handler's own throw before it becomes an error answer. */
   onHandlerError?: (error: unknown) => void

@@ -1,6 +1,4 @@
-// What a live session's guest may call. Deny by default: a method missing here is refused, so an
-// upstream method added later stays closed until someone lists it.
-
+// View and Work are allowlists. Full follows the permissions of a paired desktop.
 const names = (prefix: string, methods: string): string[] =>
   methods.split(' ').map((method) => `${prefix}.${method}`)
 
@@ -26,6 +24,15 @@ const VIEW_METHODS: ReadonlySet<string> = new Set([
     'list show read wait agentId agentStatus isRunningAgent resolveIdentity resolvePane getDisplayMode subscribe unsubscribe multiplex ackOutput'
   ),
   ...names(
+    'agentSession',
+    'agents conversationOutline currentRequests find history item modelCatalog options subscribe subscribeAvailability subscribeStatus subscribeTurnCompletions unsubscribe workflowAgentTranscript'
+  ),
+  ...names('agentSessionAttachment', 'read readTextChunk')
+])
+
+/** Full may follow paths and transcripts outside the projects. Stop those reads and watches on revocation. */
+const PATH_READS: ReadonlySet<string> = new Set([
+  ...names(
     'files',
     'list listAll listMarkdownDocuments pathsExist read readChunk readDir readDocPreview readDocPreviewChunk readPreview resolveTerminalPath search searchPaths stat watch unwatch'
   ),
@@ -33,11 +40,7 @@ const VIEW_METHODS: ReadonlySet<string> = new Set([
     'git',
     'blame branchCompare branchDiff checkIgnored commitCompare commitDiff conflictOperation diff history localBranches mutationInFlight refs remoteCommitUrl remoteFileUrl status submoduleStatus taskFolderMemberDiff taskFolderStatus upstreamStatus'
   ),
-  ...names(
-    'agentSession',
-    'agents conversationOutline currentRequests find history item modelCatalog options readVisual readVisualImage subscribe subscribeAvailability subscribeStatus subscribeTurnCompletions unsubscribe workflowAgentTranscript'
-  ),
-  ...names('agentSessionAttachment', 'read readTextChunk'),
+  ...names('agentSession', 'readVisual readVisualImage'),
   ...names('nativeChat', 'readSession subscribe unsubscribe')
 ])
 
@@ -61,11 +64,14 @@ const TERMINAL_METHODS: ReadonlySet<string> = new Set(
 /** Acts on a tab. The handler checks whose it is, with assertMayCloseTab. */
 const TAB_METHODS: ReadonlySet<string> = new Set(['session.tabs.close'])
 
-export type LiveGuestMethodClass = 'view' | 'open' | 'terminal' | 'tab' | 'refused'
+export type LiveGuestMethodClass = 'view' | 'path' | 'open' | 'terminal' | 'tab' | 'full'
 
 export function liveGuestMethodClass(methodName: string): LiveGuestMethodClass {
   if (VIEW_METHODS.has(methodName)) {
     return 'view'
+  }
+  if (PATH_READS.has(methodName)) {
+    return 'path'
   }
   if (OPEN_METHODS.has(methodName)) {
     return 'open'
@@ -73,5 +79,5 @@ export function liveGuestMethodClass(methodName: string): LiveGuestMethodClass {
   if (TAB_METHODS.has(methodName)) {
     return 'tab'
   }
-  return TERMINAL_METHODS.has(methodName) ? 'terminal' : 'refused'
+  return TERMINAL_METHODS.has(methodName) ? 'terminal' : 'full'
 }

@@ -553,6 +553,7 @@
       }
     },
     "clientHosted": {
+      "livePreparationFailed": "Could not start the Live browser. Check Full control, the Live server version and the connection.",
       "preparationFailed": "Couldn't start the remote browser on this desktop. Check the paired connection and try again.",
       "runsOnServerTitle": "This tab runs on your server",
       "runsOnServerBody": "Open it there to keep going.",
@@ -37149,13 +37150,14 @@
       "asksFull": "{{name}} requests full control.",
       "permissions": "Guest access",
       "decline": "Decline",
-      "fullWarning": "Full control also lets them type in and close your terminals.",
+      "fullWarning": "Full control lets guests use this server as you do, including files outside projects, browsers, accounts and settings. If you have desktop control, guests can also control other apps.",
+      "legacyFull": "This Live server only adds access to host terminals. Update the server to use worktrees, browsers and other tools.",
       "upgrade": "Update the Live server to enable full control.",
       "askFull": "Request Full Control",
       "waitingFull": "Waiting for full control approval",
       "hasView": "You can view files and watch shared terminals.",
       "hasWork": "You can save files and control only the terminals you open.",
-      "hasFull": "You can save files and type in or close any shared terminal."
+      "hasFull": "You can use the remote workspace, including all terminals, worktrees, browsers, settings and files outside projects."
     },
     "status": {
       "off": "Live session",

@@ -36,6 +36,7 @@ import {
   ResolveTerminalPath,
   ServerDirectoryBrowse
 } from '../../../../../shared/rpc-contract/filesystem/files-params'
+import { isLimitedLiveGuest } from '../../../live/live-guest-scope'
 import { FILE_SEARCH_METHODS } from './files-search-methods'
 
 type FileOpenParams = z.infer<typeof FileOpen>
@@ -44,7 +45,7 @@ type FileReadParams = z.infer<typeof FileRead>
 function projectFolderLinkOptions(context: RpcContext): { allowProjectFolderLinks: boolean } {
   return {
     allowProjectFolderLinks:
-      folderConfinedTeammateOf(context) === null && context.callerScope?.kind !== 'live-guest'
+      folderConfinedTeammateOf(context) === null && !isLimitedLiveGuest(context.callerScope)
   }
 }
 
@@ -201,7 +202,7 @@ export const FILE_METHODS = [
         params.crossWorkspace === true,
         params.nativeChatContext ?? null,
         params.existenceOnly === true,
-        { forSave: params.forSave, workspaceOnly: callerScope?.kind === 'live-guest' }
+        { forSave: params.forSave, workspaceOnly: isLimitedLiveGuest(callerScope) }
       )
   }),
   ...FILE_TERMINAL_ARTIFACT_METHODS,
@@ -328,7 +329,7 @@ export const FILE_METHODS = [
     params: FilePathsExist,
     handler: async (params, { runtime, callerScope }) =>
       runtime.pathsExistRuntimeFiles(params.worktree, params.relativePaths, {
-        allowProjectFolderLinks: callerScope?.kind !== 'live-guest'
+        allowProjectFolderLinks: !isLimitedLiveGuest(callerScope)
       })
   }),
   defineMethod({

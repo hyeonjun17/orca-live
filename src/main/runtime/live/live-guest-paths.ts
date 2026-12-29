@@ -1,5 +1,5 @@
-// Where a guest's request names a file itself, the answer must come from a project or a chat the
-// owner has open. Everyone else passes through unchanged.
+// View and Work are confined to shared project files and reported transcripts.
+import { isLimitedLiveGuest } from './live-guest-scope'
 import { realpath } from 'node:fs/promises'
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
 import type { RpcCallerScope } from '../rpc/callers/rpc-caller-scope'
@@ -41,7 +41,7 @@ export async function assertGuestDiffInside(
   request: { worktree: string; filePath: string; oldPath?: string },
   memberRootPath?: string
 ): Promise<void> {
-  if (callerScope?.kind !== 'live-guest') {
+  if (!isLimitedLiveGuest(callerScope)) {
     return
   }
   const target = await runtime.parts.commands.resolveRuntimeFileTarget(request.worktree)
@@ -64,12 +64,12 @@ export async function assertGuestDiffInside(
   }
 }
 
-/** A guest reads only transcripts an agent here reported, never a path or session of their choosing. */
+/** Limit View and Work to transcripts reported by an agent here. */
 export function assertGuestTranscript(
   { runtime, callerScope }: { runtime: OrcaRuntimeService; callerScope?: RpcCallerScope },
   request: { sessionId: string; transcriptPath?: string }
 ): void {
-  if (callerScope?.kind !== 'live-guest') {
+  if (!isLimitedLiveGuest(callerScope)) {
     return
   }
   const reported = runtime.parts.agents

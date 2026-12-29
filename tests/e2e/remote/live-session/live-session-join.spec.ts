@@ -8,6 +8,7 @@ import {
   type Page,
   type TestInfo
 } from '@stablyai/playwright-test'
+import { prepareE2ESocketOwnerHelper } from '../../../layout-owner-e2e/helpers/e2e-socket-owner-helper'
 import { getE2ECompletedOnboardingProfile } from '../../desktop/electron-fixtures/e2e-completed-onboarding-profile'
 import {
   assertElectronResolvedIsolatedHome,
@@ -265,6 +266,7 @@ test('a guest joins from an invite link and works only once the owner allows it'
 
 /** Both Macs are clients. Only A has a permanent connection to the workstation. */
 test('a paired desktop invites another desktop to work on a separate server', async () => {
+  prepareE2ESocketOwnerHelper(process.cwd())
   const testInfo = test.info()
   const base = mkdtempSync(path.join(os.tmpdir(), 'orca-live-remote-'))
   const profile = cliServeProfile(base)
@@ -386,6 +388,25 @@ test('a paired desktop invites another desktop to work on a separate server', as
     await a.getByRole('button', { name: 'Full control', exact: true }).click()
     await expect(b.getByText('Full control', { exact: true })).toBeVisible()
     await b.keyboard.press('Escape')
+    // The first browser open can start server layout frames during creation. An earlier
+    // frame must not erase the pending tab and turn the grant into an apparent user close.
+    const browserTabs = async () => {
+      const response = await host.call<{ tabs: unknown[] }>('browser.tabList', {
+        worktree: `id:${workspace}`
+      })
+      return response.result.tabs.length
+    }
+    const guestTabs = b.locator('[data-tab-id]')
+    await expect(guestTabs).toHaveCount(1)
+    await b.evaluate((id) => {
+      const state = window.__store!.getState()
+      return state.openNewBrowserTabInActiveWorkspace(state.activeGroupIdByWorktree[id])
+    }, workspace)
+    await expect(guestTabs).toHaveCount(2)
+    await expect.poll(browserTabs).toBe(1)
+    await b.getByRole('button', { name: 'Close tab', exact: true }).click()
+    await expect.poll(browserTabs).toBe(0)
+    await expect(guestTabs).toHaveCount(1)
     const guestGrid = await resizeDesktop(b, 1360, 790)
     expect(guestGrid).not.toBe(originalOwnerGrid)
     await expect.poll(() => terminalGrid(a)).toBe(guestGrid)

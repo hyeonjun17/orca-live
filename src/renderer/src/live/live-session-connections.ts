@@ -31,6 +31,7 @@ function followHost(host: LiveHostKey): HostFollow {
   let unsubscribe: (() => void) | null = null
   let retry: ReturnType<typeof setTimeout> | undefined
   let attempt = 0
+  let fullControl = false
 
   const drop = (): void => {
     attempt += 1
@@ -62,9 +63,23 @@ function followHost(host: LiveHostKey): HostFollow {
             return
           }
           if (frame.type === 'state') {
-            setLiveTerminalHost(environmentId, joined || frame.state.active)
-            setLiveHostState(host, frame.state)
-            presence.state(frame.state, frame.subscriptionId)
+            const { state } = frame
+            if (joined && state.active) {
+              const full = state.peers.some(
+                (peer) => peer.peerId === state.you && peer.access === 'full'
+              )
+              if (full !== fullControl) {
+                fullControl = full
+                // The same Live connection gains or loses the server layout stream with Full.
+                // Refresh now so opening the next tab needn't discover the new capabilities.
+                void useAppStore
+                  .getState()
+                  .refreshRuntimeEnvironmentStatus(host, undefined, { force: true })
+              }
+            }
+            setLiveTerminalHost(environmentId, joined || state.active)
+            setLiveHostState(host, state)
+            presence.state(state, frame.subscriptionId)
           } else if (frame.type === 'presence') {
             presence.receive(frame)
           } else {

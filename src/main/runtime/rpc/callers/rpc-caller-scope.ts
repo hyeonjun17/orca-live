@@ -2,9 +2,17 @@
 import { MOBILE_RPC_METHOD_ALLOWLIST } from '../server/runtime-rpc-mobile-method-allowlist'
 import { teammateMethodClass } from '../../../bots/team-share/teammate-rules'
 import { PHONE_CHAT_METHODS } from './phone-chat-methods'
-import type { RpcMethodPermission, RuntimeDeviceGrant } from './rpc-method-permission'
+import {
+  RUNTIME_PAIRED_STANDARD,
+  type RpcMethodPermission,
+  type RuntimeDeviceGrant
+} from './rpc-method-permission'
 import type { RpcMethodShare } from '../../../../shared/bots/sharing/bot-share-rpc-methods'
-import { denyLiveGuestMethod, type LiveGuestCallerScope } from '../../live/live-guest-scope'
+import {
+  denyLiveGuestMethod,
+  hasFullLiveControl,
+  type LiveGuestCallerScope
+} from '../../live/live-guest-scope'
 
 export type RpcCallerScope =
   | { kind: 'owner' }
@@ -39,18 +47,11 @@ export type BotShareCallerScope = {
   viewsOwnerList?: true
 }
 
-export const OWNER_RPC_CALLER_SCOPE: RpcCallerScope = { kind: 'owner' }
+export function isRemoteDesktopPersonScope(scope: RpcCallerScope | undefined): boolean {
+  return scope?.kind === 'runtime-paired' ? !scope.browser : hasFullLiveControl(scope)
+}
 
-// Remote UI needs settings/accounts/skills/SSH/updates; workspace already runs host-user commands (rpc-method-permission.ts).
-// Desktop control requires pairing-time grant; pairing admin is never granted.
-const RUNTIME_PAIRED_STANDARD: ReadonlySet<RpcMethodPermission> = new Set([
-  'workspace',
-  'settings-write',
-  'accounts-admin',
-  'skills-admin',
-  'host-admin',
-  'device-self'
-])
+export const OWNER_RPC_CALLER_SCOPE: RpcCallerScope = { kind: 'owner' }
 
 // A Relay client's calls for its own Relay credential (installed and renewed through this host).
 const RELAY_CREDENTIAL_SELF_METHODS: ReadonlySet<string> = new Set([
@@ -82,7 +83,7 @@ export function denyRpcMethodForCaller(
     return allowed ? null : `Method '${methodName}' is not available to a shared agent's teammates`
   }
   if (scope.kind === 'live-guest') {
-    return denyLiveGuestMethod(methodName)
+    return denyLiveGuestMethod(scope, methodName, permission)
   }
   if (scope.kind === 'owner' || permission === undefined) {
     return null

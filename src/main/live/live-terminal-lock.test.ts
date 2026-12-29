@@ -63,7 +63,7 @@ async function liveRuntime() {
   registerLiveSessionService(runtime, service)
   const { guestInvite } = await service.start('loopback')
   const seat = service.signIn(parseLiveInvite(guestInvite)!.deviceToken)!
-  const scope: RpcCallerScope & { kind: 'live-guest' } = { kind: 'live-guest', seatId: seat.seatId }
+  const scope = { kind: 'live-guest' as const, seatId: seat.seatId }
   runWithActiveRpcCaller({ kind: 'paired-device', deviceId: seat.seatId }, () =>
     noteCallerOpenedTerminal(GUESTS)
   )
@@ -222,14 +222,15 @@ describe('a live guest’s terminal calls', () => {
     expect(refused('terminal.create', { navigation: 'caller' })).toBe(false)
   })
 
-  it('allows Full to control a named owner terminal and its size but not session settings', async () => {
-    const { runtime, service, scope } = await liveRuntime()
+  it('allows Full to control owner terminals until that approval is withdrawn', async () => {
+    const { runtime, service, scope: seat } = await liveRuntime()
     service.setGuestAccess('full')
+    const scope = { ...seat, fullControl: service.fullControlFor(seat.seatId) }
     const denied = (method: string, terminal?: string) =>
       refuseLiveGuestCall(runtime, scope, method, { terminal }) !== null
     expect(denied('terminal.send', OWNERS)).toBe(false)
     expect(denied('terminal.close', OWNERS)).toBe(false)
-    expect(denied('terminal.close')).toBe(true)
+    expect(denied('terminal.close')).toBe(false)
     expect(denied('terminal.resizeForClient', OWNERS)).toBe(false)
     expect(denied('terminal.updateViewport', OWNERS)).toBe(false)
     expect(denied('terminal.updateViewport', GUESTS)).toBe(false)
@@ -239,6 +240,9 @@ describe('a live guest’s terminal calls', () => {
     expect(denied('terminal.close', OWNERS)).toBe(true)
     expect(denied('terminal.updateViewport', OWNERS)).toBe(true)
     expect(denied('terminal.send', GUESTS)).toBe(false)
+    service.setGuestAccess('full')
+    expect(scope.fullControl?.signal.aborted).toBe(true)
+    expect(denied('terminal.close')).toBe(true)
   })
 
   it('lose the terminal with the seat', async () => {
@@ -290,7 +294,10 @@ describe('a live guest’s terminal calls', () => {
       pane('stopped', '1', null),
       { type: 'file', id: 'file' }
     ]
-    const closes = (tabId: string, caller: RpcCallerScope | undefined = scope) =>
+    const closes = (
+      tabId: string,
+      caller: RpcCallerScope = { ...scope, fullControl: service.fullControlFor(scope.seatId) }
+    ) =>
       assertMayCloseTab(
         { runtime, callerScope: caller },
         { tabId },
@@ -310,8 +317,8 @@ describe('a live guest’s terminal calls', () => {
     service.setGuestAccess('full')
     expect(await closes('owners')).toBe(true)
     expect(await closes('split')).toBe(true)
-    expect(await closes('file')).toBe(false)
-    expect(await closes('stopped')).toBe(false)
+    expect(await closes('file')).toBe(true)
+    expect(await closes('stopped')).toBe(true)
     service.setGuestAccess('view')
     expect(await closes('theirs')).toBe(false)
   })

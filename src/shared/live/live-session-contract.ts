@@ -1,7 +1,7 @@
 // What a live session's people see of each other. The daemon owns this state; clients only read it.
 export type LiveRole = 'owner' | 'guest'
 
-/** Work is limited to the guest's terminals. Full also controls the owner's terminals. */
+/** Work grants saves and personal terminals. Full grants the shared server’s remote desktop operations. */
 export type LiveGuestAccess = 'view' | 'work' | 'full'
 export type LiveAccessRequest = Exclude<LiveGuestAccess, 'view'>
 
@@ -29,6 +29,8 @@ export type LiveSessionState =
       endpoint: string
       /** Older servers accept only View and Work. */
       supportsFullAccess?: true
+      /** Earlier Full grants extended only to the host’s terminals. */
+      supportsFullRuntimeAccess?: true
       /** The reader's own seat. */
       you: string | null
       peers: LivePeer[]

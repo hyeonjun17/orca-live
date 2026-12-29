@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ELECTRON_REMOTE_RUNTIME_CLIENT_CAPABILITIES } from '#shared/remote-runtime/protocol/electron-remote-runtime-client-capabilities'
 import { parseLiveInvite } from '#shared/remote-runtime/pairing/live-invite'
 import type {
   LiveInvites,
@@ -14,6 +15,13 @@ import { RemoteRuntimeSharedControlConnection } from '#shared/remote-runtime/con
 import { pairedRuntimeConnectionFromOffer } from '#shared/remote-runtime/pairing/paired-runtime-connection'
 import { parsePairingCode } from '#shared/remote-runtime/pairing/pairing'
 import type { PairingOffer } from '#shared/remote-runtime/pairing/mobile-relay-pairing-offer'
+import { loadAllRpcMethods } from '../runtime/rpc/methods/rpc-method-registry'
+import {
+  denyRpcMethodForCaller,
+  type RpcCallerScope
+} from '../runtime/rpc/callers/rpc-caller-scope'
+import { refuseLiveGuestCall } from '../runtime/live/live-guest-scope'
+import { liveSessionServiceOf } from './live-service-registry'
 import { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { OrcaRuntimeRpcServer } from '../runtime/rpc/server/runtime-rpc'
 
@@ -22,13 +30,15 @@ const FORBIDDEN = { ok: false, error: { code: 'forbidden' } }
 
 let userDataPath: string
 let server: OrcaRuntimeRpcServer
+let runtime: OrcaRuntimeService
 let open: RemoteRuntimeSharedControlConnection[]
 let owner: RemoteRuntimeSharedControlConnection
 let ownerPairing: PairingOffer
 
-function connect(offer: PairingOffer): RemoteRuntimeSharedControlConnection {
+function connect(offer: PairingOffer, desktop = false): RemoteRuntimeSharedControlConnection {
   const connection = new RemoteRuntimeSharedControlConnection(
-    pairedRuntimeConnectionFromOffer(offer)
+    pairedRuntimeConnectionFromOffer(offer),
+    desktop ? { clientCapabilities: ELECTRON_REMOTE_RUNTIME_CLIENT_CAPABILITIES } : {}
   )
   open.push(connection)
   return connection
@@ -78,8 +88,9 @@ const refusal = (connection: RemoteRuntimeSharedControlConnection): Promise<stri
 beforeEach(async () => {
   userDataPath = mkdtempSync(join(tmpdir(), 'orca-live-loopback-'))
   open = []
+  runtime = new OrcaRuntimeService()
   server = new OrcaRuntimeRpcServer({
-    runtime: new OrcaRuntimeService(),
+    runtime,
     userDataPath,
     enableWebSocket: true,
     wsPort: 0
@@ -192,13 +203,97 @@ describe('live session over loopback', () => {
     await vi.waitFor(() =>
       expect(guestView.guest()).toMatchObject({ access: 'full', requestedAccess: null })
     )
-    for (const method of ['live.stop', 'live.removeGuest', 'live.invites', 'live.setGuestAccess']) {
+    for (const method of [
+      'live.stop',
+      'live.removeGuest',
+      'live.invites',
+      'live.setGuestAccess',
+      'pairing.listDevices'
+    ]) {
       expect(await guest.request(method, null, CALL_MS), method).toMatchObject(FORBIDDEN)
     }
     await decide('view')
     // A stale Decline from another owner window cannot restore a previous grant.
     expect(await decide(null)).toMatchObject({ result: { access: 'view' } })
     await vi.waitFor(() => expect(guestView.guest()?.access).toBe('view'))
+  })
+
+  it('grants all remote operations except session and pairing management until demotion', async () => {
+    const { guestInvite } = await startSession()
+    const guest = connect(parseLiveInvite(guestInvite)!, true)
+    const state = await guest.request<LiveSessionState>('live.state', null, CALL_MS)
+    if (!state.ok || !state.result.active || !state.result.you) {
+      throw new Error('Missing guest seat')
+    }
+    const seatId = state.result.you
+    await owner.request(
+      'live.setGuestAccess',
+      { access: 'full', includeDesktopControl: true },
+      CALL_MS
+    )
+    const grant = liveSessionServiceOf(runtime)?.fullControlFor(seatId)
+    if (!grant) {
+      throw new Error('Missing approval')
+    }
+    // A normal paired desktop cannot grant OS control it does not itself hold.
+    expect(grant.desktopControl).toBe(false)
+    const scope = { kind: 'live-guest' as const, seatId, fullControl: grant }
+    // Inspect declarations only. No method handler is invoked by this comparison.
+    const methods = await loadAllRpcMethods()
+    const admitted = (caller: RpcCallerScope) =>
+      methods
+        .filter(
+          ({ name, permission, share }) =>
+            !denyRpcMethodForCaller(caller, name, permission, share) &&
+            (caller.kind !== 'live-guest' ||
+              !refuseLiveGuestCall(runtime, caller, name, {}, permission))
+        )
+        .map(({ name }) => name)
+    const operations = (names: string[]) =>
+      names.filter((name) => !name.startsWith('live.') && !name.startsWith('pairing.'))
+    const desktop = admitted({ kind: 'runtime-paired', grants: [] })
+    const full = admitted(scope)
+    const delegated = admitted({ ...scope, fullControl: { ...grant, desktopControl: true } })
+    expect(operations(full)).toEqual(operations(desktop))
+    expect(operations(delegated)).toEqual(
+      operations(admitted({ kind: 'runtime-paired', grants: ['desktop-control'] }))
+    )
+    expect(full.filter((name) => name.startsWith('pairing.'))).toEqual([])
+    const client = { clientInstanceId: 'live-test-client' }
+    expect(await guest.request('host.declareClient', client, CALL_MS)).toMatchObject({ ok: true })
+    expect(
+      await guest.request('host.declareAccount', { ...client, account: null }, CALL_MS)
+    ).toMatchObject({ ok: true })
+    expect(await guest.request('host.peerDesktops', client, CALL_MS)).toMatchObject({ ok: true })
+    await owner.request('live.setGuestAccess', { access: 'view' }, CALL_MS)
+    expect(admitted(scope)).toEqual(admitted({ kind: 'live-guest', seatId }))
+  })
+
+  it('withdraws an active browser host when Full ends without dropping the Live connection', async () => {
+    const { guestInvite } = await startSession()
+    const guest = connect(parseLiveInvite(guestInvite)!, true)
+    const browserHostClientId = 'guest-desktop'
+    const attach = {
+      authorityRuntimeId: runtime.getRuntimeId(),
+      browserHostClientId,
+      hostCapabilities: ['webview'],
+      pageCommandProtocolVersion: 1
+    }
+    const selectHost = () => runtime.parts.browser.hostLeases.select(browserHostClientId)
+    await owner.request('live.setGuestAccess', { access: 'full' }, CALL_MS)
+    const frames: string[] = []
+    await guest.subscribe<{ type: string }>('browser.clientHost.attach', attach, CALL_MS, {
+      onResponse: (reply) => frames.push(reply.ok ? reply.result.type : reply.error.code),
+      onError: (error) => frames.push(error.message)
+    })
+    await vi.waitFor(() => expect(frames).toEqual(['ready']))
+    expect(selectHost().browserHostClientId).toBe(browserHostClientId)
+    await owner.request('live.setGuestAccess', { access: 'work' }, CALL_MS)
+    await vi.waitFor(() => expect(frames).toEqual(['ready', 'forbidden']))
+    expect(selectHost).toThrow('browser_host_unavailable')
+    expect(await guest.request('live.state', null, CALL_MS)).toMatchObject({ ok: true })
+    await owner.request('live.setGuestAccess', { access: 'full' }, CALL_MS)
+    expect(selectHost).toThrow('browser_host_unavailable')
   })
 
   it('refuses a guest every owner power, in or out of a wrapped call', async () => {

@@ -3,19 +3,21 @@ import type { RpcCallerScope } from '../rpc/callers/rpc-caller-scope'
 import type { RpcRequest } from '../rpc/core'
 import type { AuthenticatedMobileSocket } from '../rpc/mobile/mobile-socket-wiring'
 import type { BuildRpcError } from '../rpc/responses/rpc-response'
+import type { PairedDeviceContexts } from '../rpc/server/paired-device-contexts'
 import type { DeviceRequests } from '../rpc/server/device-requests'
 import type { RuntimeRpcStagedReplies } from '../rpc/server/runtime-rpc-staged-replies'
 import type { RpcBinarySender } from '../rpc/transports/rpc-binary-sender'
-import type { LiveSessionService } from '../../live/live-session-service'
+import type { LiveFullControl, LiveSessionService } from '../../live/live-session-service'
+import { liveGuestMethodClass } from './live-guest-methods'
 import type { LiveSeat } from '../../live/live-tokens'
 
 /** The owner's own seat acts as a paired desktop does; a guest gets the guest scope. */
-const scopeOf = (seat: LiveSeat): RpcCallerScope =>
+const scopeOf = (seat: LiveSeat, fullControl?: LiveFullControl): RpcCallerScope =>
   seat.role === 'owner'
     ? { kind: 'runtime-paired', grants: [] }
-    : { kind: 'live-guest', seatId: seat.seatId }
+    : { kind: 'live-guest', seatId: seat.seatId, fullControl }
 
-/** A link in a project can lead anywhere on the workstation, so a guest's listings never follow one. */
+/** A link in a project can lead anywhere on the workstation, so View and Work never follow one. */
 const withoutLinks = (request: RpcRequest): RpcRequest =>
   request.method.startsWith('files.') && typeof request.params === 'object' && request.params
     ? { ...request, params: { ...request.params, followSymlinks: false } }
@@ -25,9 +27,10 @@ const withoutLinks = (request: RpcRequest): RpcRequest =>
 export class LiveDeviceRequests {
   constructor(
     private readonly host: {
-      live: Pick<LiveSessionService, 'isSeated'>
+      live: Pick<LiveSessionService, 'isSeated' | 'fullControlFor'>
       stagedReplies: Pick<RuntimeRpcStagedReplies, 'admit'>
       deviceRequests: Pick<DeviceRequests, 'dispatch'>
+      pairedDeviceContexts: Pick<PairedDeviceContexts, 'liveDesktop'>
       buildError: BuildRpcError
     }
   ) {}
@@ -54,16 +57,34 @@ export class LiveDeviceRequests {
     if (admitted.request.executionHost !== undefined) {
       return refuse('forbidden', 'A live session reaches only its own host')
     }
-    const callerScope = scopeOf(seat)
+    const fullControl = this.host.live.fullControlFor(seat.seatId)
+    const callerScope = scopeOf(seat, fullControl)
     const sent =
-      callerScope.kind === 'live-guest' ? withoutLinks(admitted.request) : admitted.request
-    await this.host.deviceRequests.dispatch(sent, reply, sendBinary, ws, socket, {
-      deviceId: seat.seatId,
-      parentDeviceId: undefined,
-      scope: 'runtime',
-      principal: socket.device,
-      callerScope,
-      stager: admitted.stager
-    })
+      callerScope.kind === 'live-guest' && !fullControl
+        ? withoutLinks(admitted.request)
+        : admitted.request
+    // Terminal and presence streams keep their own per-frame checks across a downgrade.
+    const methodClass = liveGuestMethodClass(sent.method)
+    const authority =
+      methodClass === 'full' || methodClass === 'path' ? fullControl?.signal : undefined
+    await this.host.deviceRequests.dispatch(
+      sent,
+      reply,
+      sendBinary,
+      ws,
+      socket,
+      {
+        authority,
+        deviceId: seat.seatId,
+        parentDeviceId: undefined,
+        scope: 'runtime',
+        principal: socket.device,
+        callerScope,
+        stager: admitted.stager
+      },
+      fullControl || seat.role === 'owner'
+        ? this.host.pairedDeviceContexts.liveDesktop(seat.seatId, socket.connectionId)
+        : undefined
+    )
   }
 }

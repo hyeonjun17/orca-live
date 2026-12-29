@@ -1,3 +1,4 @@
+import { isRemoteDesktopPersonScope } from '../../callers/rpc-caller-scope'
 import { BOT_WORK_DEFAULTS_REFUSAL } from '#shared/bots/settings/bot-work-choices'
 import { ownersRequestOnly } from '../bots/access/owner-turn'
 import { normalizeJiraQuickFilterState } from '../../../../../shared/jira/jira-quick-filters'
@@ -59,8 +60,7 @@ function uiForCaller(
 }
 
 const isPairedDesktopPerson = (ctx: RpcContext): boolean =>
-  ctx.callerScope?.kind === 'runtime-paired' &&
-  !ctx.callerScope.browser &&
+  isRemoteDesktopPersonScope(ctx.callerScope) &&
   ctx.caller?.kind === 'paired-device' &&
   isPersonCaller(ctx)
 
