@@ -27,6 +27,8 @@ const EXT_TO_LANGUAGE: Record<string, string> = {
   // Dedicated jsonl coloring avoids whole-document JSON diagnostics flagging every record after the first.
   '.jsonl': 'jsonl',
   '.ndjson': 'jsonl',
+  '.diff': 'diff',
+  '.patch': 'diff',
   '.env': 'dotenv',
   '.ipynb': 'notebook',
   '.md': 'markdown',

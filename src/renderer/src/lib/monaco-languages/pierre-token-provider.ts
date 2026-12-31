@@ -256,7 +256,7 @@ export function forEachPierreToken(
   }
 }
 
-function readLineTokens(
+export function readPierreLineTokens(
   tokenizer: LiveTokenizer,
   lineIndex: number,
   tokenNames: readonly string[],
@@ -304,7 +304,7 @@ export function createPierreTokensProviderFromRuntime(
           ? [{ startIndex: 0, scopes: fallbackScope }]
           : readTokens
             ? readTokens(tokenizer, lineIndex, sanitizedLine, runtime.tokenNames)
-            : readLineTokens(tokenizer, lineIndex, runtime.tokenNames, mapTokenName)
+            : readPierreLineTokens(tokenizer, lineIndex, runtime.tokenNames, mapTokenName)
       return {
         endState: new PierreTokenizerState(prev.session, prev.session.lines[lineIndex]),
         tokens
