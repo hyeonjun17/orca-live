@@ -15,6 +15,8 @@ export type LivePeer = {
   name: string
   role: LiveRole
   connected: boolean
+  /** At least one of this peer's connected clients accepts tab invitations. */
+  canReceiveMentions?: true
   access: LiveGuestAccess
   /** Older clients know only the Work request flag. */
   asksToWork: boolean
@@ -59,9 +61,29 @@ export type LivePresenceFrame = {
   presence: LivePresence | null
 }
 
+/** A tab reference survives a change of focus without carrying the sender's draft or pointer. */
+export type LiveTabLocation = {
+  worktreeId: string
+  surface:
+    | { kind: 'file'; path: string }
+    | { kind: 'terminal'; tabId: string; title: string }
+    | { kind: 'chat'; tabId: string }
+  caret?: { line: number }
+}
+
+export type LiveMentionFrame = {
+  type: 'mention'
+  sessionId: string
+  peerId: string
+  location: LiveTabLocation
+}
+
+export type LiveMentionResult = 'sent' | 'unavailable' | 'cooldown'
+
 export type LiveSubscriptionFrame =
   | { type: 'state'; subscriptionId: string; state: LiveSessionState }
   | LivePresenceFrame
+  | LiveMentionFrame
   | { type: 'end' }
 
 export type LiveInvites = { guestInvite: string; ownerInvite: string }

@@ -10,7 +10,7 @@ const VIEW_METHODS: ReadonlySet<string> = new Set([
   'agent.list',
   'markdown.readTab',
   'session.readTerminalScrollback',
-  ...names('live', 'state subscribe unsubscribe requestWork presence'),
+  ...names('live', 'state subscribe unsubscribe requestWork presence mention'),
   ...names('runtime.clientEvents', 'subscribe unsubscribe'),
   ...names('repo', 'list show baseRefDefault gitAvailable searchRefs sparsePresets'),
   ...names('worktree', 'list ps detectedList lineageList show listRetiredNames'),

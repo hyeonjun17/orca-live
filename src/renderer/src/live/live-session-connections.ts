@@ -3,6 +3,7 @@ import { subscribeRuntimeRpc } from '@/runtime/rpc/subscriptions/runtime-rpc-sub
 import { useAppStore } from '@/store/index'
 import { setLiveTerminalHost } from '@/lib/pane-manager/terminal-fit/mobile-fit-overrides'
 import { livePresenceChannel } from './live-presence'
+import { pruneLiveMentions, receiveLiveMention } from './live-mentions'
 import { subscribeAppStoreKeys } from '@/store/use-app-store-keys'
 import {
   liveTargetOf,
@@ -47,6 +48,7 @@ function followHost(host: LiveHostKey): HostFollow {
     }
     drop()
     setLiveHostState(host, null)
+    pruneLiveMentions(host)
     retry = setTimeout(connect, RETRY_MS)
   }
   const connect = (): void => {
@@ -54,7 +56,7 @@ function followHost(host: LiveHostKey): HostFollow {
     void subscribeRuntimeRpc(
       liveTargetOf(host),
       'live.subscribe',
-      { name: readLiveName() },
+      { name: readLiveName(), acceptsMentions: true },
       {
         onEvent: (result) => {
           // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: `live.subscribe` emits only this union.
@@ -79,9 +81,12 @@ function followHost(host: LiveHostKey): HostFollow {
             }
             setLiveTerminalHost(environmentId, joined || state.active)
             setLiveHostState(host, state)
+            pruneLiveMentions(host)
             presence.state(state, frame.subscriptionId)
           } else if (frame.type === 'presence') {
             presence.receive(frame)
+          } else if (frame.type === 'mention') {
+            receiveLiveMention(host, frame)
           } else {
             lost(current)
           }
@@ -107,6 +112,7 @@ function followHost(host: LiveHostKey): HostFollow {
       drop()
       setLiveTerminalHost(environmentId, false)
       setLiveHostState(host, null)
+      pruneLiveMentions(host)
     },
     // Keeps the last state meanwhile: an emptied panel would move the button being clicked.
     refollow: () => {

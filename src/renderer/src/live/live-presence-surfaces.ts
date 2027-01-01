@@ -7,7 +7,8 @@ import {
 import {
   LIVE_PREVIEW_LIMIT,
   type LivePosition,
-  type LivePresence
+  type LivePresence,
+  type LiveTabLocation
 } from '#shared/live/live-session-contract'
 import type { ManagedPane } from '@/lib/pane-manager/pane-manager-types'
 import { runtimeTargetForWorkspaceOwner } from '@/lib/workspace/ownership/resolve-owner'
@@ -175,11 +176,16 @@ function promptView(worktreeId: string, tabId: string, root?: Element | null): L
 }
 
 /** Local, SSH and joined clients have different server IDs. Resolve locally and send only daemon IDs. */
-export function frontLiveView(host: string): LiveView | null {
+function liveTabSource(host: string, unifiedTabId?: string) {
   const state = useAppStore.getState()
-  const tab = selectFrontTab(state)
   const worktreeId = state.activeWorktreeId
-  if (!worktreeId || !tab || tab.worktreeId !== worktreeId) {
+  if (!worktreeId) {
+    return null
+  }
+  const tab = unifiedTabId
+    ? state.unifiedTabsByWorktree[worktreeId]?.find((entry) => entry.id === unifiedTabId)
+    : selectFrontTab(state)
+  if (!tab || tab.worktreeId !== worktreeId) {
     return null
   }
   const hostId = state.activeWorkspaceExecutionHostId ?? tab.executionHostId
@@ -191,25 +197,8 @@ export function frontLiveView(host: string): LiveView | null {
     return null
   }
   const id = tab.entityId
-  if (tab.contentType === 'agent-session') {
-    return promptView(
-      worktreeId,
-      id,
-      document.querySelector(
-        `[data-structured-agent-session-overlay-tab-id="${CSS.escape(tab.id)}"]`
-      )
-    )
-  }
-  if (tab.contentType === 'terminal') {
-    const found = liveSurfaceFor(worktreeId, id)
-    const pane = found?.kind === 'terminal' ? found.manager.getActivePane() : null
-    if (!pane) {
-      return null
-    }
-    const chat = pane.container.querySelector('.native-chat-pane-shell')
-    return chat
-      ? promptView(worktreeId, sharedTabId(id), chat)
-      : terminalView(worktreeId, sharedTabId(id), tab.customLabel || tab.label, pane)
+  if (tab.contentType === 'agent-session' || tab.contentType === 'terminal') {
+    return { kind: tab.contentType, worktreeId, tab } as const
   }
   if (tab.contentType === 'editor' || tab.contentType === 'diff') {
     const file = firstOpenFileById(state.openFiles, id)
@@ -230,14 +219,75 @@ export function frontLiveView(host: string): LiveView | null {
       return null
     }
     const found = liveSurfaceFor(worktreeId, id)
-    return fileView(
+    return {
+      kind: 'file',
       worktreeId,
       path,
-      file.isDirty,
-      found?.kind === 'file' ? found.editor : undefined
-    )
+      editing: file.isDirty,
+      editor: found?.kind === 'file' ? found.editor : undefined
+    } as const
   }
   return null
+}
+
+/** Resolve the clicked tab even when it has no visible pane. Never read a draft for a mention. */
+export function liveTabLocation(host: string, unifiedTabId?: string): LiveTabLocation | null {
+  const source = liveTabSource(host, unifiedTabId)
+  if (!source) {
+    return null
+  }
+  const { worktreeId } = source
+  if (source.kind === 'file') {
+    const line = source.editor?.getPosition()?.lineNumber
+    return {
+      worktreeId,
+      surface: { kind: 'file', path: source.path },
+      caret: line ? { line } : undefined
+    }
+  }
+  const { tab } = source
+  return {
+    worktreeId,
+    surface:
+      source.kind === 'agent-session'
+        ? { kind: 'chat', tabId: tab.entityId }
+        : {
+            kind: 'terminal',
+            tabId: sharedTabId(tab.entityId),
+            title: (tab.customLabel || tab.label).slice(0, 128)
+          }
+  }
+}
+
+export function frontLiveView(host: string): LiveView | null {
+  const source = liveTabSource(host)
+  if (!source) {
+    return null
+  }
+  const { worktreeId } = source
+  if (source.kind === 'file') {
+    return fileView(worktreeId, source.path, source.editing, source.editor)
+  }
+  const { tab } = source
+  const id = tab.entityId
+  if (source.kind === 'agent-session') {
+    return promptView(
+      worktreeId,
+      id,
+      document.querySelector(
+        `[data-structured-agent-session-overlay-tab-id="${CSS.escape(tab.id)}"]`
+      )
+    )
+  }
+  const found = liveSurfaceFor(worktreeId, id)
+  const pane = found?.kind === 'terminal' ? found.manager.getActivePane() : null
+  if (!pane) {
+    return null
+  }
+  const chat = pane.container.querySelector('.native-chat-pane-shell')
+  return chat
+    ? promptView(worktreeId, sharedTabId(id), chat)
+    : terminalView(worktreeId, sharedTabId(id), tab.customLabel || tab.label, pane)
 }
 
 export function sameLiveSurface(a: LivePresence, b: LivePresence): boolean {

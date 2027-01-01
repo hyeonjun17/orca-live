@@ -14,6 +14,12 @@ import { connectedLivePeer, LOCAL_LIVE_HOST, useLiveSessionStore } from './live-
 
 export type LiveTabViewer = { role: LiveRole; color: string; label: string }
 
+const LiveTabHost = createContext<string | undefined>(undefined)
+
+export function useLiveTabHost(): string | undefined {
+  return useContext(LiveTabHost)
+}
+
 const LiveTabContext = createContext<{
   host: string
   worktreeId: string
@@ -72,7 +78,11 @@ export function LiveTabPresenceProvider({
       viewer: { role: peer.role, color: peerColor(peer.role), label }
     }
   }, [host, worktreeId, location, peer, t])
-  return <LiveTabContext value={value}>{children}</LiveTabContext>
+  return (
+    <LiveTabHost value={host}>
+      <LiveTabContext value={value}>{children}</LiveTabContext>
+    </LiveTabHost>
+  )
 }
 
 export function useLiveTerminalViewer(

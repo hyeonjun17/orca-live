@@ -1,5 +1,5 @@
 import React from 'react'
-import { Users } from 'lucide-react'
+import { Bell, Users } from 'lucide-react'
 import { lazyWithPreload } from '@/app-shell/startup/lazy-with-retry'
 import { STATUS_BAR_CONTEXT_MENU_EXEMPT_PROPS } from '@/components/status-bar/composition/status-bar-context-menu-policy'
 import { isXtermHelperTextarea } from '@/components/terminal-pane/input/focus/regular-terminal-focus-ownership'
@@ -9,6 +9,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { useLiveSessionStore } from './live-session-store'
 import { useLiveHosts } from './use-live-hosts'
 import { LiveActivityIndicator } from './LivePresence'
+import { useLiveMentions } from './live-mentions'
 
 const LiveSessionPanel = lazyWithPreload(() =>
   import('./LiveSessionPanel').then((module) => ({ default: module.LiveSessionPanel }))
@@ -18,6 +19,7 @@ const preloadPanel = (): void => LiveSessionPanel.preload()
 export function LiveSessionStatusSegment(): React.JSX.Element {
   const t = useTranslate()
   const open = useLiveSessionStore((store) => store.panelOpen)
+  const pending = useLiveMentions((state) => state.pending.length)
   const hosts = useLiveHosts()
   const sessions = hosts.filter(({ session }) => session)
   const people = sessions.reduce(
@@ -27,7 +29,7 @@ export function LiveSessionStatusSegment(): React.JSX.Element {
   const asking = sessions.some(
     ({ me, guest }) => me?.role === 'owner' && (guest?.requestedAccess || guest?.asksToWork)
   )
-  const label =
+  const status =
     sessions.length === 0
       ? t('live.status.off', 'Live session')
       : asking
@@ -37,6 +39,9 @@ export function LiveSessionStatusSegment(): React.JSX.Element {
             defaultValue_one: 'Live session, {{count}} person here'
           })
 
+  const label = pending
+    ? `${status} · ${t('live.mention.pending', 'Tab invitations')} (${pending})`
+    : status
   return (
     <Popover open={open} onOpenChange={(panelOpen) => useLiveSessionStore.setState({ panelOpen })}>
       <Tooltip>
@@ -57,6 +62,15 @@ export function LiveSessionStatusSegment(): React.JSX.Element {
               ))}
               {sessions.length > 0 ? (
                 <span className="text-2xs font-medium tabular-nums">{people}</span>
+              ) : null}
+              {pending > 0 ? (
+                <span
+                  data-live-mention-count=""
+                  className="inline-flex items-center gap-0.5 text-2xs font-medium text-status-warning tabular-nums"
+                >
+                  <Bell aria-hidden className="size-3" />
+                  {pending}
+                </span>
               ) : null}
               {asking ? (
                 <span className="absolute top-0 right-0 size-1.5 rounded-full bg-status-warning" />

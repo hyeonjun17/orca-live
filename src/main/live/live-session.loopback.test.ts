@@ -7,6 +7,7 @@ import { ELECTRON_REMOTE_RUNTIME_CLIENT_CAPABILITIES } from '#shared/remote-runt
 import { parseLiveInvite } from '#shared/remote-runtime/pairing/live-invite'
 import type {
   LiveInvites,
+  LiveMentionFrame,
   LiveSessionState,
   LiveSubscriptionFrame,
   LivePresenceFrame
@@ -52,23 +53,37 @@ async function startSession(): Promise<LiveInvites> {
   return started.result
 }
 
-async function follow(connection: RemoteRuntimeSharedControlConnection, name: string) {
+async function follow(
+  connection: RemoteRuntimeSharedControlConnection,
+  name: string,
+  acceptsMentions?: boolean
+) {
   const seen: { state: LiveSessionState | null } = { state: null }
   let subscriptionId = ''
   const updates: LivePresenceFrame[] = []
-  await connection.subscribe<LiveSubscriptionFrame>('live.subscribe', { name }, CALL_MS, {
-    onResponse: (response) => {
-      if (response.ok && response.result.type === 'state') {
-        subscriptionId = response.result.subscriptionId
-        seen.state = response.result.state
-      } else if (response.ok && response.result.type === 'presence') {
-        updates.push(response.result)
-      }
-    },
-    onError: () => {}
-  })
+  const mentions: LiveMentionFrame[] = []
+  await connection.subscribe<LiveSubscriptionFrame>(
+    'live.subscribe',
+    { name, acceptsMentions },
+    CALL_MS,
+    {
+      onResponse: (response) => {
+        if (response.ok && response.result.type === 'state') {
+          subscriptionId = response.result.subscriptionId
+          seen.state = response.result.state
+        } else if (response.ok && response.result.type === 'presence') {
+          updates.push(response.result)
+        } else if (response.ok && response.result.type === 'mention') {
+          mentions.push(response.result)
+        }
+      },
+      onError: () => {}
+    }
+  )
   return {
     updates,
+    mentions,
+    me: () => (seen.state?.active ? seen.state.you : null),
     subscription: () => ({
       sessionId: seen.state?.active ? seen.state.sessionId : '',
       subscriptionId
@@ -113,6 +128,48 @@ afterEach(async () => {
 })
 
 describe('live session over loopback', () => {
+  it('routes tab mentions only to compatible recipients and drops stale invitations and drafts', async () => {
+    const { guestInvite } = await startSession()
+    const a = await follow(owner, 'A', true)
+    const guest = connect(parseLiveInvite(guestInvite)!)
+    const legacy = await follow(guest, 'B')
+    await vi.waitFor(() => expect(a.guest()?.connected).toBe(true))
+    const sessionId = a.subscription().sessionId
+    const location = {
+      worktreeId: 'project',
+      surface: { kind: 'file', path: 'main.c' },
+      caret: { line: 7 }
+    }
+    const invite = { sessionId, recipientId: a.guest()!.peerId, location }
+    const send = (params: object) => owner.request('live.mention', params, CALL_MS)
+    expect(await send(invite)).toMatchObject({ result: 'unavailable' })
+    const b = await follow(guest, 'B', true)
+    await vi.waitFor(() => expect(a.guest()?.canReceiveMentions).toBe(true))
+    expect(await send({ ...invite, recipientId: a.me() })).toMatchObject({ result: 'unavailable' })
+    expect(await send({ ...invite, sessionId: 'ended' })).toMatchObject({ result: 'unavailable' })
+    expect(
+      await send({ ...invite, peerId: b.me(), location: { ...location, preview: 'draft' } })
+    ).toMatchObject({ result: 'sent' })
+    await vi.waitFor(() =>
+      expect(b.mentions).toEqual([{ type: 'mention', peerId: a.me(), sessionId, location }])
+    )
+    expect(legacy.mentions).toEqual([])
+    expect(a.mentions).toEqual([])
+    expect(await send(invite)).toMatchObject({ result: 'cooldown' })
+    expect(
+      await guest.request('live.mention', { ...invite, recipientId: a.me() }, CALL_MS)
+    ).toMatchObject({ result: 'sent' })
+    await vi.waitFor(() => expect(a.mentions[0]?.peerId).toBe(b.me()))
+    const next = await owner.request<LiveInvites>('live.removeGuest', null, CALL_MS)
+    if (!next.ok) {
+      throw new Error('Could not replace the guest')
+    }
+    const c = await follow(connect(parseLiveInvite(next.result.guestInvite)!), 'C', true)
+    await vi.waitFor(() => expect(c.me()).toBeTruthy())
+    expect(await send(invite)).toMatchObject({ result: 'unavailable' })
+    expect(c.mentions).toEqual([])
+  })
+
   it('routes cursors by subscription and never delivers delayed drafts to a replacement guest', async () => {
     const { guestInvite } = await startSession()
     const a = await follow(owner, 'A')

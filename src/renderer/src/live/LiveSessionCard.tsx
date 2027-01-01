@@ -1,4 +1,5 @@
 import React from 'react'
+import { BellRing } from 'lucide-react'
 import { toast } from 'sonner'
 import type {
   LiveAccessRequest,
@@ -17,7 +18,9 @@ import {
 } from './live-session-actions'
 import type { LiveHost } from './use-live-hosts'
 import { useLiveAction } from './use-live-action'
-import { LiveActivityPanel, peerColor } from './LivePresence'
+import { LiveActivityPanel, peerColor, peerName } from './LivePresence'
+import { LiveMentionList } from './LiveTabMentions'
+import { sendLiveMention } from './live-mentions'
 
 const roleLabel = (peer: LivePeer, t: Translate): string =>
   peer.role === 'owner' ? t('live.role.owner', 'Owner') : t('live.role.guest', 'Guest')
@@ -46,8 +49,10 @@ function accessLabel(peer: LivePeer, t: Translate): string {
     : t('live.access.offline', 'Not connected')
 }
 
-function PeerRow({ peer, me }: { peer: LivePeer; me: boolean }): React.JSX.Element {
+function PeerRow({ peer, host }: { peer: LivePeer; host: LiveHost }): React.JSX.Element {
   const t = useTranslate()
+  const session = host.session
+  const me = session?.you === peer.peerId
   return (
     <li className="flex items-center gap-2">
       <span
@@ -62,6 +67,19 @@ function PeerRow({ peer, me }: { peer: LivePeer; me: boolean }): React.JSX.Eleme
       <span className="ml-auto shrink-0 text-2xs text-muted-foreground">
         {accessLabel(peer, t)}
       </span>
+      {session?.you && !me && peer.connected && peer.canReceiveMentions ? (
+        <Button
+          size="xs"
+          variant="secondary"
+          aria-label={t('live.mention.invite', 'Invite {{name}} to this tab', {
+            name: peerName(peer, t)
+          })}
+          onClick={() => void sendLiveMention(host.key, session.sessionId, peer.peerId)}
+        >
+          <BellRing />
+          {t('live.mention.call', 'Invite to tab')}
+        </Button>
+      ) : null}
     </li>
   )
 }
@@ -256,9 +274,10 @@ export function LiveSessionCard({ host }: { host: LiveHost }): React.JSX.Element
       </div>
       <ul className="space-y-1">
         {session.peers.map((peer) => (
-          <PeerRow key={peer.peerId} peer={peer} me={peer.peerId === session.you} />
+          <PeerRow key={peer.peerId} peer={peer} host={host} />
         ))}
       </ul>
+      <LiveMentionList host={host} />
       <LiveActivityPanel host={host} />
       {me?.role === 'owner' ? <OwnerActions host={host} /> : null}
       {me?.role === 'guest' ? <GuestActions host={host} me={me} /> : null}

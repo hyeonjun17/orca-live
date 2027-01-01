@@ -9,6 +9,7 @@ import { useAppStore } from '@/store/index'
 import { useOptionalShortcutLabel } from '@/lib/keyboard/useShortcutLabel'
 import type { OpenFile } from '../../../store/slices/editor/types/open-file'
 import { useTranslate } from '@/i18n/use-translate'
+import { LiveMentionMenuItems } from '@/live/LiveTabMentions'
 import { LocalOnlyMenuHint } from '@/components/ui/local-only-menu-hint'
 import {
   getRevealInFileManagerLabel,
@@ -128,6 +129,12 @@ export function EditorFileTabContextMenu({
           ? t('auto.components.tab.bar.EditorFileTabContextMenu.8e9d603a09', 'Unpin Tab')
           : t('auto.components.tab.bar.EditorFileTabContextMenu.fdd29eb669', 'Pin Tab')}
       </ContextMenuItem>
+      {!isVirtualEditorFile(file) &&
+      !file.isUntitled &&
+      !file.externalSshTargetId &&
+      !file.terminalArtifactGrantId ? (
+        <LiveMentionMenuItems unifiedTabId={unifiedTabId} />
+      ) : null}
       <CopyTabIdMenuItem
         menuKind="context"
         reference={{

@@ -37078,6 +37078,18 @@
     }
   },
   "live": {
+    "mention": {
+      "invite": "{{name}} 님을 이 탭으로 부르기",
+      "call": "부르기",
+      "sent": "{{name}} 님을 이 탭으로 불렀습니다",
+      "received": "{{name}} 님이 탭으로 불렀습니다",
+      "pending": "받은 탭 호출",
+      "dismiss": "호출 닫기",
+      "noTab": "공유 중인 파일, 터미널 또는 채팅 탭을 선택하세요.",
+      "failed": "탭 호출을 보내지 못했습니다. 라이브 연결을 확인하세요.",
+      "cooldown": "잠시 후 다시 불러 주세요.",
+      "chat": "채팅"
+    },
     "activity": {
       "online": "온라인",
       "viewingTab": "{{name}} 님이 이 탭을 보고 있습니다",

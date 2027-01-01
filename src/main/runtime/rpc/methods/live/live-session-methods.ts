@@ -1,4 +1,5 @@
 import {
+  LiveMention,
   LivePublishPresence,
   LiveRequestWork,
   LiveSetGuestAccess,
@@ -104,6 +105,13 @@ export const LIVE_SESSION_METHODS = [
     handler: async (_params, context) => live(context).stateFor(callerPeer(context).peerId)
   }),
   defineMethod({
+    name: 'live.mention',
+    ...EVERY_PEER,
+    params: LiveMention,
+    handler: async ({ sessionId, recipientId, location }, context) =>
+      live(context).mention(callerPeer(context).peerId, sessionId, recipientId, location)
+  }),
+  defineMethod({
     name: 'live.presence',
     ...EVERY_PEER,
     params: LivePublishPresence,
@@ -115,7 +123,7 @@ export const LIVE_SESSION_METHODS = [
     name: 'live.subscribe',
     ...EVERY_PEER,
     params: LiveSubscribe,
-    handler: async ({ name }, context, emit) => {
+    handler: async ({ name, acceptsMentions }, context, emit) => {
       const { runtime, connectionId, signal } = context
       const service = live(context)
       const subscriptionId = `live-${++subscriptionSeq}`
@@ -124,7 +132,7 @@ export const LIVE_SESSION_METHODS = [
       await new Promise<void>((resolve) => {
         const release = (): void => runtime.cleanupSubscription(key)
         const unfollow = service.follow(
-          { ...callerPeer(context), name, subscriptionId },
+          { ...callerPeer(context), name, subscriptionId, acceptsMentions },
           (state) => send({ type: 'state', subscriptionId, state }),
           send
         )

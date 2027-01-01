@@ -10,7 +10,10 @@ export const LiveStart = lazyZodSchema(() =>
 )
 
 export const LiveSubscribe = lazyZodSchema(() =>
-  z.object({ name: z.string().max(LIVE_NAME_MAX_CHARACTERS).optional() })
+  z.object({
+    name: z.string().max(LIVE_NAME_MAX_CHARACTERS).optional(),
+    acceptsMentions: z.boolean().optional()
+  })
 )
 
 export const LiveUnsubscribe = lazyZodSchema(() => z.object({ subscriptionId: z.string().min(1) }))
@@ -28,6 +31,24 @@ export const LiveSetGuestAccess = lazyZodSchema(() =>
 export const LiveRequestWork = lazyZodSchema(() =>
   z.object({ access: z.enum(['work', 'full']).optional() })
 )
+
+export const LiveMention = lazyZodSchema(() => {
+  const id = z.string().min(1).max(1024)
+  const path = z.string().min(1).max(4096)
+  return z.object({
+    sessionId: id,
+    recipientId: id,
+    location: z.object({
+      worktreeId: path,
+      surface: z.discriminatedUnion('kind', [
+        z.object({ kind: z.literal('file'), path }),
+        z.object({ kind: z.literal('terminal'), tabId: id, title: z.string().max(128) }),
+        z.object({ kind: z.literal('chat'), tabId: id })
+      ]),
+      caret: z.object({ line: z.number().int().positive().max(100_000_000) }).optional()
+    })
+  })
+})
 
 export const LivePublishPresence = lazyZodSchema(() => {
   const id = z.string().min(1).max(1024)

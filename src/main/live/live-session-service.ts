@@ -5,11 +5,14 @@ import {
   type LiveAccessRequest,
   type LiveGuestAccess,
   type LiveInvites,
+  type LiveMentionFrame,
+  type LiveMentionResult,
   type LivePeer,
   type LivePresence,
   type LivePresenceFrame,
   type LiveRole,
-  type LiveSessionState
+  type LiveSessionState,
+  type LiveTabLocation
 } from '#shared/live/live-session-contract'
 import { encodeLiveInvite } from '#shared/remote-runtime/pairing/live-invite'
 import {
@@ -48,6 +51,7 @@ type Session = {
   guestAccess: LiveGuestAccess
   fullControl?: { controller: AbortController; grant: LiveFullControl }
   guestRequest: LiveAccessRequest | null
+  nextMention: Map<string, number>
 }
 
 type Follower = {
@@ -55,10 +59,11 @@ type Follower = {
   role: LiveRole
   name: string
   subscriptionId: string
+  acceptsMentions?: boolean
   sequence: number
   nextFrame: number
   notify: () => void
-  send: (frame: LivePresenceFrame) => void
+  send: (frame: LivePresenceFrame | LiveMentionFrame) => void
 }
 
 /** One live session at a time: who may join, what the guest may do, and who is here now. */
@@ -87,7 +92,8 @@ export class LiveSessionService {
           owner: mintLiveCredential('owner', id),
           guest: mintLiveCredential('guest', id),
           guestAccess: 'view',
-          guestRequest: null
+          guestRequest: null,
+          nextMention: new Map()
         }
         this.changed()
       }
@@ -123,6 +129,7 @@ export class LiveSessionService {
   removeGuest(): LiveInvites {
     const session = this.required()
     this.seatNames.delete(session.guest.seatId)
+    session.nextMention.delete(session.guest.seatId)
     session.guest = mintLiveCredential('guest', session.id)
     this.changeAccess(session, 'view')
     session.guestRequest = null
@@ -228,6 +235,37 @@ export class LiveSessionService {
     this.changed()
   }
 
+  /** Older subscribers treat an unknown frame as the end of their stream. */
+  mention(
+    peerId: string,
+    sessionId: string,
+    recipientId: string,
+    location: LiveTabLocation
+  ): LiveMentionResult {
+    const session = this.session
+    if (!session || session.id !== sessionId || recipientId === peerId) {
+      return 'unavailable'
+    }
+    const active = [...this.followers].filter(
+      (peer) =>
+        peer.role === 'owner' ||
+        (peer.peerId === session.guest.seatId && this.seatSockets.has(peer.peerId))
+    )
+    const recipients = active.filter((peer) => peer.peerId === recipientId && peer.acceptsMentions)
+    if (!active.some((peer) => peer.peerId === peerId) || !recipients.length) {
+      return 'unavailable'
+    }
+    const now = performance.now()
+    if (now < (session.nextMention.get(peerId) ?? 0)) {
+      return 'cooldown'
+    }
+    session.nextMention.set(peerId, now + 3000)
+    for (const recipient of recipients) {
+      recipient.send({ type: 'mention', sessionId, peerId, location })
+    }
+    return 'sent'
+  }
+
   /** A cursor dies with its subscription. Never record text or replay it to a later guest. */
   publish(
     peerId: string,
@@ -276,9 +314,15 @@ export class LiveSessionService {
 
   /** A client showing this session. Its declared name is a label only, never authority. */
   follow(
-    peer: { peerId: string; role: LiveRole; name: string | undefined; subscriptionId: string },
+    peer: {
+      peerId: string
+      role: LiveRole
+      name: string | undefined
+      subscriptionId: string
+      acceptsMentions?: boolean
+    },
     emit: (state: LiveSessionState) => void,
-    send: (frame: LivePresenceFrame) => void
+    send: Follower['send']
   ): () => void {
     const name = peer.name?.trim().slice(0, LIVE_NAME_MAX_CHARACTERS) || ''
     if (name) {
@@ -286,6 +330,7 @@ export class LiveSessionService {
     }
     const follower: Follower = {
       subscriptionId: peer.subscriptionId,
+      acceptsMentions: peer.acceptsMentions,
       sequence: 0,
       nextFrame: 0,
       send,
@@ -320,19 +365,23 @@ export class LiveSessionService {
       return { active: false }
     }
     const owners = new Map<string, LivePeer>()
-    for (const { peerId: id, role, name } of this.followers) {
+    const { seatId } = session.guest
+    let guestMentions: true | undefined
+    for (const { peerId: id, role, name, acceptsMentions } of this.followers) {
       if (role === 'owner') {
         owners.set(id, {
           peerId: id,
           name,
           role,
           connected: true,
+          canReceiveMentions: acceptsMentions ? true : owners.get(id)?.canReceiveMentions,
           access: 'work',
           asksToWork: false
         })
+      } else if (id === seatId && acceptsMentions) {
+        guestMentions = true
       }
     }
-    const { seatId } = session.guest
     // By its sockets, not its follows: a client that connects without saying so is still shown.
     const guestHere = this.seatSockets.has(seatId)
     const guest: LivePeer = {
@@ -340,6 +389,7 @@ export class LiveSessionService {
       name: this.seatNames.get(seatId) ?? '',
       role: 'guest',
       connected: guestHere,
+      canReceiveMentions: guestMentions,
       access: session.guestAccess,
       asksToWork: session.guestRequest === 'work',
       requestedAccess: session.guestRequest

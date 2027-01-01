@@ -37100,6 +37100,18 @@
     }
   },
   "live": {
+    "mention": {
+      "invite": "Invite {{name}} to this tab",
+      "call": "Invite to tab",
+      "sent": "Invited {{name}} to this tab",
+      "received": "{{name}} invited you to a tab",
+      "pending": "Tab invitations",
+      "dismiss": "Dismiss invitation",
+      "noTab": "Choose a shared file, terminal or chat tab.",
+      "failed": "Could not send the tab invitation. Check the Live connection.",
+      "cooldown": "Wait a few seconds before sending another invitation.",
+      "chat": "Chat"
+    },
     "activity": {
       "online": "Online",
       "viewingTab": "{{name}} is viewing this tab",

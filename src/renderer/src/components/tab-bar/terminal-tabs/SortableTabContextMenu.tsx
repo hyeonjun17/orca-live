@@ -9,6 +9,7 @@ import type { TerminalTab } from '../../../../../shared/workspace-layout/termina
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { formatShortcutLabel, useOptionalShortcutLabel } from '@/lib/keyboard/useShortcutLabel'
 import { useTranslate } from '@/i18n/use-translate'
+import { LiveMentionMenuItems } from '@/live/LiveTabMentions'
 import { TerminalTabSplitMenuSection } from '../pane-actions/TerminalTabSplitMenuSection'
 import { TabSessionSurfaceSwitchMenuItems } from '../session-actions/TabSessionSurfaceSwitchMenuItems'
 import type { NativeChatTabSession } from '../session-actions/tab-session-history-switch'
@@ -150,6 +151,7 @@ export function SortableTabContextMenu({
           {t('components.tab.bar.SortableTabContextMenu.allowAutoClose', 'Allow Auto-Close')}
         </ContextMenuItem>
       ) : null}
+      <LiveMentionMenuItems unifiedTabId={unifiedTabId} />
       <CopyTabIdMenuItem
         menuKind="context"
         reference={{

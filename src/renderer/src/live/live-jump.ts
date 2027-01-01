@@ -1,5 +1,5 @@
 import { toast } from 'sonner'
-import type { LivePresence } from '#shared/live/live-session-contract'
+import type { LiveTabLocation } from '#shared/live/live-session-contract'
 import { toRuntimeExecutionHostId } from '#shared/execution-host/execution-host'
 import { activateAndRevealWorktree } from '@/lib/workspace/activation/worktree-activation'
 import { runtimeTargetForWorkspaceOwner } from '@/lib/workspace/ownership/resolve-owner'
@@ -12,7 +12,7 @@ import { LOCAL_LIVE_HOST, useLiveSessionStore } from './live-session-store'
 import { sharedTabId } from './live-presence-surfaces'
 
 /** A peer can suggest a location. Only an explicit click opens a verified local catalog entry. */
-export function jumpToPeer(host: string, { worktreeId, surface, caret }: LivePresence): void {
+export function jumpToPeer(host: string, { worktreeId, surface, caret }: LiveTabLocation): void {
   const state = useAppStore.getState()
   const executionHostId = host === LOCAL_LIVE_HOST ? undefined : toRuntimeExecutionHostId(host)
   const workspace = state.getKnownWorktreeById(worktreeId, executionHostId)
@@ -48,7 +48,8 @@ export function jumpToPeer(host: string, { worktreeId, surface, caret }: LivePre
         (candidate.contentType === 'terminal'
           ? sharedTabId(candidate.entityId)
           : candidate.entityId) === surface.tabId &&
-        (candidate.contentType === 'terminal' || candidate.contentType === 'agent-session') &&
+        (candidate.contentType === 'terminal' ||
+          (surface.kind === 'chat' && candidate.contentType === 'agent-session')) &&
         (!candidate.executionHostId || candidate.executionHostId === hostId)
     )
     if (!tab) {
