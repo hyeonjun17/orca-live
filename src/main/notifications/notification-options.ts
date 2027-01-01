@@ -24,6 +24,14 @@ export function buildNotificationOptions(
   args: NotificationDispatchRequest,
   translate: NotificationTranslator = englishNotificationCopy
 ): { title: string; body: string; silent?: boolean } {
+  if (args.source === 'live-mention') {
+    // Lock-screen banners must not expose names, paths or terminal titles.
+    return {
+      title: 'Orca Live',
+      body: translate('notifications.liveMention.body', 'You were invited to a tab.')
+    }
+  }
+
   if (args.source === 'terminal-bell') {
     const attention = translate('notifications.bell.attentionRequested', 'Attention requested')
     const worktreeLabel = normalizeNotificationText(

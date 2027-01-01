@@ -154,7 +154,7 @@ export function createNotificationDeliveryService(
         return { delivered: false, reason: 'quiet-bot-reply' }
       }
       // Desktop gates must not suppress tray attention.
-      if (request.source === 'agent-task-complete' || request.source === 'terminal-bell') {
+      if (request.source !== 'test') {
         // Linux reports a window on another virtual desktop as visible, so focus decides there.
         const awayFromApp = deps.platform === 'linux' && !deps.isAppFocused()
         if (awayFromApp || !deps.isWindowVisible(deps.findActiveWindow(request))) {
@@ -198,13 +198,17 @@ export function createNotificationDeliveryService(
 
       // Desktop focus need not silence phones; execution hosts retire their own delivered alerts.
       // A viewed prompt the user already read alerts only this desktop, never phones.
+      const mobileSource =
+        request.source === 'agent-task-complete' || request.source === 'terminal-bell'
+          ? request.source
+          : null
       const mobile =
+        mobileSource &&
         !request.mobileDeliveredByHost &&
         !alreadyRead &&
         deps.dispatchMobileNotification &&
-        request.source !== 'test' &&
         mobileFanout.prepare(dedupeKeyFor(request), request, desktopAllowed, deps.now())
-      if (mobile && deps.dispatchMobileNotification) {
+      if (mobile && mobileSource && deps.dispatchMobileNotification) {
         const options = readNotificationOptions()
         const mobileWorktreeId = request.worktreeId
           ? unscopeSharedFolderWorkspaceKey(request.worktreeId)
@@ -223,7 +227,7 @@ export function createNotificationDeliveryService(
         deps.dispatchMobileNotification({
           type: 'notification',
           emittedAt: deps.now(),
-          source: request.source,
+          source: mobileSource,
           ...(!desktopAllowed ? { desktopAllowed: false } : {}),
           title: options.title,
           body: options.body,

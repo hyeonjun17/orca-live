@@ -36,7 +36,8 @@ export function deliverNativeNotification(
   args: NotificationDispatchRequest,
   notificationOptions: ReturnType<typeof buildNotificationOptions>,
   settings: NotificationSettings,
-  catalog?: NotificationWorkspaceLookup
+  catalog?: NotificationWorkspaceLookup,
+  onClick?: () => void
 ): NotificationDispatchResult | Promise<NotificationDispatchResult> {
   if (getEffectiveNotificationSoundId(settings) !== 'system') {
     notificationOptions.silent = true
@@ -106,11 +107,18 @@ export function deliverNativeNotification(
     args.paneKey,
     args.surface === 'agent-session'
   )
-  if (clickRoute && workspaceIdentity) {
+  if (onClick) {
+    clickHandler = () => {
+      release()
+      onClick()
+    }
+  } else if (clickRoute && workspaceIdentity) {
     clickHandler = () => {
       release()
       void openNotificationClickRoute(clickRoute, workspaceIdentity)
     }
+  }
+  if (clickHandler) {
     notification.on('click', clickHandler)
   }
 

@@ -1,19 +1,34 @@
 import { toast } from 'sonner'
 import { create } from 'zustand'
+import {
+  LOCAL_EXECUTION_HOST_ID,
+  toRuntimeExecutionHostId
+} from '#shared/execution-host/execution-host'
 import { createNonSecureContextUuid } from '#shared/identifiers/non-secure-context-uuid'
+import { LIVE_MENTION_NOTIFICATION_PREFIX } from '#shared/notifications/notification-delivery-id'
+import { notificationSourceForOwner } from '#shared/notifications/notification-source'
 import type {
   LiveMentionFrame,
   LiveMentionResult,
   LivePeer,
   LiveTabLocation
 } from '#shared/live/live-session-contract'
+import {
+  deliverAgentAttentionNotification,
+  readAgentAttentionNotificationSound
+} from '@/attention/agent-attention-notification-delivery'
+import { isActiveWorkspaceUncovered } from '@/attention/agent-auto-ack-targets'
+import { isWorkspaceNotificationMutedBySidebarFilters } from '@/attention/hidden-workspace-notification-mute'
+import { isWorktreeNotificationDeliveryMuted } from '@/attention/worktree-notification-mute'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
+import { useAppStore } from '@/store/index'
+import { readRuntimeStatuses } from '@/store/slices/runtime-status/views/runtime-status-owner'
 import { peerName } from './LivePresence'
 import { useLivePresence } from './live-presence'
 import { liveTabLocation } from './live-presence-surfaces'
-import { liveTargetOf, useLiveSessionStore } from './live-session-store'
+import { liveTargetOf, LOCAL_LIVE_HOST, useLiveSessionStore } from './live-session-store'
 
 type PendingMention = LiveMentionFrame & { id: string; host: string }
 
@@ -92,6 +107,7 @@ export function mentionLocationLabel({ surface, caret }: LiveTabLocation, t: Tra
 
 function removePending(id: string): void {
   useLiveMentions.setState(({ pending }) => ({ pending: pending.filter((item) => item.id !== id) }))
+  void window.api.notifications.dismiss([id]).catch(() => {})
 }
 
 export function dismissLiveMention(id: string): void {
@@ -125,12 +141,44 @@ function sameTab(a: LiveTabLocation, b: LiveTabLocation): boolean {
     : b.surface.kind !== 'file' && a.surface.tabId === b.surface.tabId
 }
 
+function notifyLiveMention({ host, id, location, sessionId, peerId }: PendingMention): void {
+  const state = useAppStore.getState()
+  const { worktreeId } = location
+  if (
+    isWorktreeNotificationDeliveryMuted(state, worktreeId) ||
+    isWorkspaceNotificationMutedBySidebarFilters(state, readRuntimeStatuses(), worktreeId)
+  ) {
+    return
+  }
+  const runtimeEnvironmentId = host === LOCAL_LIVE_HOST ? null : host
+  const executionHostId = runtimeEnvironmentId
+    ? toRuntimeExecutionHostId(runtimeEnvironmentId)
+    : LOCAL_EXECUTION_HOST_ID
+  const current = isActiveWorkspaceUncovered(state, worktreeId) ? liveTabLocation(host) : null
+  deliverAgentAttentionNotification(
+    {
+      source: 'live-mention',
+      notificationId: id,
+      attentionKey: JSON.stringify(['live-mention', host, sessionId, peerId]),
+      worktreeId,
+      workspaceExecutionHostId: executionHostId,
+      notificationSourceId: notificationSourceForOwner(
+        { executionHostId, runtimeEnvironmentId },
+        state
+      ),
+      // A different tab in the same workspace still needs the recipient's attention.
+      isActiveWorktree: current !== null && sameTab(current, location)
+    },
+    readAgentAttentionNotificationSound(state.settings ?? {})
+  )
+}
+
 export function receiveLiveMention(host: string, frame: LiveMentionFrame): void {
   const peer = connectedPeer(host, frame.sessionId, frame.peerId)
   if (!peer) {
     return
   }
-  const id = createNonSecureContextUuid()
+  const id = LIVE_MENTION_NOTIFICATION_PREFIX + createNonSecureContextUuid()
   let kept = 0
   for (const item of useLiveMentions.getState().pending) {
     if (item.host !== host) {
@@ -143,7 +191,8 @@ export function receiveLiveMention(host: string, frame: LiveMentionFrame): void 
       kept++
     }
   }
-  useLiveMentions.setState(({ pending }) => ({ pending: [{ ...frame, host, id }, ...pending] }))
+  const mention = { ...frame, host, id }
+  useLiveMentions.setState(({ pending }) => ({ pending: [mention, ...pending] }))
   toast.message(
     translate('live.mention.received', '{{name}} invited you to a tab', {
       name: peerName(peer, translate)
@@ -159,4 +208,5 @@ export function receiveLiveMention(host: string, frame: LiveMentionFrame): void 
       }
     }
   )
+  notifyLiveMention(mention)
 }

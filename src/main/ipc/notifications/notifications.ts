@@ -1,4 +1,4 @@
-import { BaseWindow, Notification, ipcMain, powerMonitor } from 'electron'
+import { BaseWindow, Notification, ipcMain, powerMonitor, type WebContents } from 'electron'
 import { readDesktopAwayState } from '../../notifications/desktop-away-state'
 import { closeDesktopNotification } from '../../notifications/desktop-notification'
 import type { Store } from '../../persistence/loading-store/store'
@@ -10,6 +10,7 @@ import type {
   StructuredNotificationRead
 } from '../../../shared/notifications/notification-settings-types'
 import { isNotificationAttentionAcknowledgement } from '../../../shared/notifications/notification-settings-types'
+import { LIVE_MENTION_NOTIFICATION_PREFIX } from '#shared/notifications/notification-delivery-id'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { setTrayAttention } from '../../tray/system-tray'
 import {
@@ -17,9 +18,11 @@ import {
   scopeNotificationRequestToOwner
 } from './notification-owner-routing'
 import { isMainWindowVisible } from '../../window/visibility/main-window-visibility'
+import { windowOfSender } from '../../window/app-window-registry'
+import { safelyRevealWindow } from '../../window/activation/focus-existing-window'
 import { activeNotificationsById } from './native-notification-lifecycle'
 import { removeReadMacosNotifications } from './macos-notification-center'
-import type { createNotificationDeliveryService } from '../../notifications/notification-delivery-service'
+import type { NotificationDeliveryService } from '../../notifications/notification-delivery-service'
 import {
   createAnnouncedNotificationRegistry,
   type AnnouncedNotification
@@ -38,6 +41,32 @@ const NOTIFICATION_PERMISSION_IPC_CHANNELS = [
 let stopRuntimeAttentionEvents: (() => void) | undefined
 let stopSettledPromptEvents: (() => void) | undefined
 
+async function dispatchLiveMention(
+  sender: WebContents,
+  request: NotificationDispatchRequest,
+  pendingClicks: Map<string, () => void>,
+  getDeliveryService: () => Promise<NotificationDeliveryService>
+): Promise<NotificationDispatchResult> {
+  const id = request.notificationId
+  if (!id?.startsWith(LIVE_MENTION_NOTIFICATION_PREFIX)) {
+    return { delivered: false, reason: 'invalid-request' }
+  }
+  // Only the receiving renderer can resolve this invitation against its current session.
+  pendingClicks.set(id, () => {
+    const owner = windowOfSender(sender)
+    if (owner?.trust === 'full') {
+      safelyRevealWindow(owner.window)
+      sender.send('live:openMention', id)
+    }
+  })
+  try {
+    const service = await getDeliveryService()
+    return await service.dispatch(request)
+  } finally {
+    pendingClicks.delete(id)
+  }
+}
+
 export function registerNotificationHandlers(store: Store, runtime?: OrcaRuntimeService): void {
   ipcMain.removeHandler('notifications:getDesktopAwayState')
   ipcMain.handle('notifications:getDesktopAwayState', () => readDesktopAwayState(powerMonitor))
@@ -51,6 +80,8 @@ export function registerNotificationHandlers(store: Store, runtime?: OrcaRuntime
   })
 
   const announced = createAnnouncedNotificationRegistry()
+  // A session can end while the notification service loads or macOS checks authorization.
+  const pendingMentionClicks = new Map<string, () => void>()
 
   const closeNativeAnnouncements = (entries: readonly AnnouncedNotification[]): number => {
     let dismissed = 0
@@ -87,7 +118,11 @@ export function registerNotificationHandlers(store: Store, runtime?: OrcaRuntime
         entries.push(entry)
         byPane.set(entry.paneKey, entries)
       }
-      if (!entry.origin && !entry.pendingOnly) {
+      if (
+        !entry.origin &&
+        !entry.pendingOnly &&
+        !entry.id.startsWith(LIVE_MENTION_NOTIFICATION_PREFIX)
+      ) {
         runtime?.dismissMobileNotification(entry.id)
       }
     }
@@ -153,6 +188,7 @@ export function registerNotificationHandlers(store: Store, runtime?: OrcaRuntime
           !announced.isBounded(id) &&
           (!paneKeys?.length || !announced.hasAnnouncement({ notificationId: id }))
       )) {
+        pendingMentionClicks.delete(id)
         retired.set(id, { id })
       }
       for (const paneKey of Array.isArray(paneKeys) ? paneKeys : []) {
@@ -179,9 +215,8 @@ export function registerNotificationHandlers(store: Store, runtime?: OrcaRuntime
     }
   )
 
-  let deliveryServicePromise: Promise<ReturnType<typeof createNotificationDeliveryService>> | null =
-    null
-  const getDeliveryService = (): Promise<ReturnType<typeof createNotificationDeliveryService>> => {
+  let deliveryServicePromise: Promise<NotificationDeliveryService> | null = null
+  const getDeliveryService = (): Promise<NotificationDeliveryService> => {
     if (!deliveryServicePromise) {
       deliveryServicePromise = Promise.all([
         import('../../notifications/notification-delivery-service'),
@@ -224,11 +259,17 @@ export function registerNotificationHandlers(store: Store, runtime?: OrcaRuntime
                 args,
                 notificationOptions,
                 settings,
-                runtime?.parts.catalog
+                runtime?.parts.catalog,
+                args.source === 'live-mention' && args.notificationId
+                  ? pendingMentionClicks.get(args.notificationId)
+                  : undefined
               ),
             platform: process.platform,
             now: () => Date.now(),
-            wasRead: announced.wasRead,
+            wasRead: (request) =>
+              request.source === 'live-mention'
+                ? !request.notificationId || !pendingMentionClicks.has(request.notificationId)
+                : announced.wasRead(request),
             promptWasSettled: announced.promptWasSettled,
             repliesInSlack: (sessionId) => sessionRepliesInSlack(store, sessionId),
             isBotSession: (request) => {
@@ -304,10 +345,13 @@ export function registerNotificationHandlers(store: Store, runtime?: OrcaRuntime
       ) {
         return { delivered: false, reason: 'host-muted' }
       }
-      const deliveryService = await getDeliveryService()
-      return deliveryService.dispatch(
-        scopeNotificationRequestToOwner(event.sender, args, runtime?.parts.catalog)
-      )
+      const sender = event.sender
+      const request = scopeNotificationRequestToOwner(sender, args, runtime?.parts.catalog)
+      if (request.source === 'live-mention') {
+        return dispatchLiveMention(sender, request, pendingMentionClicks, getDeliveryService)
+      }
+      const service = await getDeliveryService()
+      return service.dispatch(request)
     }
   )
 

@@ -3,7 +3,7 @@ import { subscribeRuntimeRpc } from '@/runtime/rpc/subscriptions/runtime-rpc-sub
 import { useAppStore } from '@/store/index'
 import { setLiveTerminalHost } from '@/lib/pane-manager/terminal-fit/mobile-fit-overrides'
 import { livePresenceChannel } from './live-presence'
-import { pruneLiveMentions, receiveLiveMention } from './live-mentions'
+import { openLiveMention, pruneLiveMentions, receiveLiveMention } from './live-mentions'
 import { subscribeAppStoreKeys } from '@/store/use-app-store-keys'
 import {
   liveTargetOf,
@@ -163,6 +163,7 @@ export function startLiveSessionConnections(): () => void {
   const openInvite = (invite: string): void =>
     useLiveSessionStore.setState({ pendingInvite: invite, panelOpen: true })
   const unsubscribeInvites = window.api.live?.onOpenInvite(openInvite)
+  const unsubscribeMentions = window.api.live?.onOpenMention((id) => void openLiveMention(id))
   void window.api.live
     ?.consumePendingInvite()
     .then((invite) => invite && openInvite(invite))
@@ -172,6 +173,7 @@ export function startLiveSessionConnections(): () => void {
     refollowAll = null
     unsubscribeStore()
     unsubscribeInvites?.()
+    unsubscribeMentions?.()
     followed.forEach(({ stop }) => stop())
   }
 }

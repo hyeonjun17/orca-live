@@ -10,6 +10,10 @@ export const liveApi = {
     const listener = (_event: Electron.IpcRendererEvent, invite: string): void => callback(invite)
     return subscribeToIpc('live:openInvite', listener)
   },
+  onOpenMention: (callback: (id: string) => void): (() => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, id: string): void => callback(id)
+    return subscribeToIpc('live:openMention', listener)
+  },
   consumePendingInvite: (): Promise<string | null> =>
     ipcRenderer.invoke('live:consumePendingInvite')
 }

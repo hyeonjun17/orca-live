@@ -28122,6 +28122,9 @@
       "attentionRequested": "Attention requested",
       "title": "Bell in {{worktree}}"
     },
+    "liveMention": {
+      "body": "You were invited to a tab."
+    },
     "test": {
       "title": "Orca notifications are on",
       "body": "This is a test notification from Orca."
